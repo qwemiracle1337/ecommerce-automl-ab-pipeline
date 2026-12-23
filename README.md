@@ -2,7 +2,7 @@
 
 # E-Commerce Purchase Prediction: AutoML Retraining & A/B Testing Pipeline
 
-Полный production-ориентированный MLOps-пайплайн для прогнозирования покупки в интернет-магазине: EDA и Feature Engineering, мониторинг сезонного дрифта данных в **Apache Airflow**, автоматический выбор лучшей модели через **PyCaret AutoML** с out-of-fold подбором порога, версионирование и управление стадиями в **MLflow Model Registry** (`Staging` -> `Production`), онлайн A/B-маршрутизация на **FastAPI** и статистическая оценка инкрементального бизнес-эффекта.
+Полный production-ориентированный MLOps-пайплайн для прогнозирования покупки в интернет-магазине: EDA и Feature Engineering, мониторинг сезонного дрифта данных в **Apache Airflow**, автоматический выбор лучшей модели через **PyCaret AutoML** с out-of-fold подбором порога, версионирование и управление стадиями в **MLflow Model Registry** (перевод из `Staging` в `Production`), онлайн A/B-маршрутизация на **FastAPI** и статистическая оценка инкрементального бизнес-эффекта.
 
 **Презентация проекта:** [PDF](docs/presentation/ab_pipeline_presentation.pdf) | [PPTX](docs/presentation/ab_pipeline_presentation.pptx)
 
@@ -10,7 +10,6 @@
 - [Бизнес-задача и целевые метрики](#бизнес-задача-и-целевые-метрики)
 - [Датасет, EDA, Feature Engineering и сезонный дрифт](#датасет-eda-feature-engineering-и-сезонный-дрифт)
 - [Архитектура системы](#архитектура-системы)
-  - [Use Case диаграмма](#use-case-диаграмма)
   - [ER-диаграмма хранилищ данных](#er-диаграмма-хранилищ-данных)
   - [Синхронные и асинхронные взаимодействия](#синхронные-и-асинхронные-взаимодействия)
   - [Выбор FastAPI вместо Flask](#выбор-fastapi-вместо-flask)
@@ -29,7 +28,7 @@
 **Бизнес-цель:** во время сессии пользователя в интернет-магазине в реальном времени оценивать намерение покупки (`Revenue = 1`) для адресного ретаргетинга / персональной коммуникации по горячим сессиям, чтобы увеличивать инкрементальную прибыль кампании и не сливать бюджет на случайных посетителей.
 
 Контроль качества ведётся по трём уровням метрик:
-- **Целевые ML-метрики (при дисбалансе 15.5-20.8%):**
+- **Целевые ML-метрики (дисбаланс классов: 15.6% покупок в среднем по году, 10.5% весной и 20.8% в высокий сезон `Sep-Dec`):**
   - **F1-score** (основная бинарная метрика баланса Precision и Recall; порог классификации оптимизируется строго на 5-fold out-of-fold CV).
   - **PR-AUC (Average Precision)** и **ROC-AUC** (качество ранжирования без привязки к порогу).
   - Дополнительно: `Accuracy`, `Precision`, `Recall`, `Confusion Matrix`.
@@ -49,7 +48,7 @@
 - [notebooks/01_eda_and_seasonal_drift.ipynb](notebooks/01_eda_and_seasonal_drift.ipynb) - аудит пропусков и удаление 125 полных дубликатов до сплита (`0` строк пересечения), анализ выбросов (IQR), асимметрии (`skewness 5.5-7.5`) и `zero-inflation` в `PageValues` (`77.6%` нулей, конверсия `3.9%` при `0` vs `56.3%` при `> 0`), матрица корреляций + VIF, конверсия по номинальным категориям (`TrafficType`, `OS`, `VisitorType`) и сезонный PSI/KS-дрифт.
 - [notebooks/02_baseline_and_model_experiments.ipynb](notebooks/02_baseline_and_model_experiments.ipynb) - измерение деградации весеннего бейзлайна в высокий сезон, проверка вклада Feature Engineering, сравнение стратегий борьбы с дисбалансом (`thr=0.50` vs `class_weight="balanced"` vs **OOF CV подбор порога по F1**), PR/ROC-кривые и важность признаков.
 
-Используется открытый датасет [UCI Online Shoppers Purchasing Intention](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset) (`12 330` сырых сессий -> `12 205` после удаления дубликатов).
+Используется открытый датасет [UCI Online Shoppers Purchasing Intention](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset) (`12 330` сырых сессий, после удаления 125 полных дубликатов `12 205`).
 
 **Единый Feature Engineering (`src/features.py`, одинаковый для train и FastAPI serving):**
 - `has_page_values` - бинарный индикатор `PageValues > 0` (главный дискриминантный сигнал, дающий `80.6%` всех покупок).
@@ -63,22 +62,16 @@
 |---|---|---:|---:|---|
 | `reference_train.csv` | Весна (`Feb, Mar, May`, 80%) | 4 272 | 10.49% | Обучение базовой Model A (`Production v1`, `thr=0.50`) |
 | `batch_no_drift.csv` | Весна (`Feb, Mar, May`, 20%) | 1 069 | 10.48% | Контрольный батч без дрифта (`max_psi = 0.0147 <= 0.20`) |
-| `batch_drift_train.csv` | Высокий сезон (`Sep-Dec`, 40%) | 2 266 | 20.79% | Сезонный дрифт (`max_psi = 1.7142 > 0.20`) -> PyCaret AutoML |
+| `batch_drift_train.csv` | Высокий сезон (`Sep-Dec`, 40%) | 2 266 | 20.79% | Сезонный дрифт (`max_psi = 1.7142 > 0.20`), запуск PyCaret AutoML |
 | `ab_holdout.csv` | Высокий сезон (`Sep-Dec`, 60%) | 3 400 | 20.76% | Полностью отложенный трафик для живого A/B-теста |
 
 ![Помесячная динамика конверсии, глубины просмотра и PageValues](docs/images/eda_seasonal_dynamics.png)
 
 ## Архитектура системы
 
-Стек поднимается одной командой через `docker compose up -d --build` из 4 изолированных контейнеров (PostgreSQL 16, MLflow, FastAPI A/B Router, Airflow `LocalExecutor` на Python 3.11; исходник схемы: [architecture.drawio](docs/diagrams/architecture.drawio)):
+Стек поднимается одной командой через `docker compose up -d --build` из 4 изолированных контейнеров (PostgreSQL 16, MLflow, FastAPI A/B Router, Airflow `LocalExecutor` на Python 3.11). Ниже приведена контейнерная диаграмма в нотации **C4 (Level 2)** (исходник: [architecture.drawio](docs/diagrams/architecture.drawio)):
 
-![Архитектура MLOps-пайплайна](docs/images/architecture.png)
-
-### Use Case диаграмма
-
-Основные сценарии взаимодействия интернет-магазина (API-клиента) и ML-инженера / аналитика с платформой (исходник: [use_case.drawio](docs/diagrams/use_case.drawio)):
-
-![Use Case диаграмма](docs/images/use_case.png)
+![C4 Container Diagram: архитектура MLOps-платформы](docs/images/architecture.png)
 
 ### ER-диаграмма хранилищ данных
 
@@ -89,7 +82,7 @@
 ### Синхронные и асинхронные взаимодействия
 - **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
 - **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в PostgreSQL 16 (`ab_router`) и CSV выполняется в фоне.
-- **Обновление моделей (`Airflow -> FastAPI`) - через Webhook (`POST /webhook/reload`):** Airflow сам уведомляет роутер сразу после регистрации новой версии в `Staging`, без polling-трафика и рестарта сервиса.
+- **Обновление моделей (от Airflow к FastAPI) - через Webhook (`POST /webhook/reload`):** Airflow сам уведомляет роутер сразу после регистрации новой версии в `Staging`, без polling-трафика и рестарта сервиса.
 - **Масштабирование в высоконагруженный продакшен:** при росте нагрузки свыше нескольких сотен RPS фоновая запись из `BackgroundTasks` заменяется на продюсер в брокер сообщений (**Kafka / RabbitMQ / NATS**) с отдельным консюмером в ClickHouse/PostgreSQL без изменения контракта `/predict`.
 
 ### Выбор FastAPI вместо Flask
@@ -126,8 +119,7 @@ ecommerce-automl-ab-pipeline/
 │   └── init_postgres.sql
 ├── docs/
 │   ├── diagrams/
-│   │   ├── architecture.drawio
-│   │   └── use_case.drawio
+│   │   └── architecture.drawio
 │   ├── images/
 │   └── presentation/
 │       ├── ab_pipeline_presentation.pdf
@@ -177,14 +169,18 @@ ecommerce-automl-ab-pipeline/
 DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retrain_ab_dag.py)) построен на **TaskFlow API** (`@dag`, `@task`, `@task.branch`, `@daily`, `max_active_runs=1`, `catchup=False`, типизированные `Param`) поверх **PostgreSQL 16 + LocalExecutor**. Между задачами по **XCom** передаются только компактные идентификаторы и ссылки (`max_psi`, `candidate_run_id`, `model_uri`, `decision_threshold`, `version`), а финальные узлы используют явные `TriggerRule`: `pipeline_summary` (`NONE_FAILED_MIN_ONE_SUCCESS`) сводит обе ветки ветвления, `notify_pipeline_failure` (`ONE_FAILED`) служит точкой алертинга при сбое. Задача `check_data_drift` вычисляет PSI и двухвыборочный KS-тест по 10 поведенческим признакам:
 
 - **Сценарий 1 (`run_1_no_drift`, весенний контрольный батч):** `max_psi = 0.0147 <= 0.20`, все KS `p-value >= 0.41`. DAG переходит в `skip_retraining`, переобучение корректно пропускается (`skipped`).
-- **Сценарий 2 (`run_2_seasonal_drift`, высокий сезон Sep-Dec):** `max_psi = 1.7142 > 0.20` (`SpecialDay`: `1.7142`, `ProductRelated`: `0.1323` при росте среднего на `+66.5%`, `ProductRelated_Duration`: `0.1182` при росте `+67.1%`, `PageValues`: `+49.7%`), KS-тест фиксирует статистически значимый сдвиг по 9 из 10 признаков (`p < 0.02`, на ключевых фичах `p < 1e-14`). DAG запускает ветку `train_automl_pycaret -> register_model_staging -> notify_router_reload`.
+- **Сценарий 2 (`run_2_seasonal_drift`, высокий сезон Sep-Dec):** `max_psi = 1.7142 > 0.20` (`SpecialDay`: `1.7142`, `ProductRelated`: `0.1323` при росте среднего на `+66.5%`, `ProductRelated_Duration`: `0.1182` при росте `+67.1%`, `PageValues`: `+49.7%`), KS-тест фиксирует статистически значимый сдвиг по 9 из 10 признаков (`p < 0.02`, на ключевых фичах `p < 1e-14`). DAG последовательно запускает `train_automl_pycaret`, `register_model_staging`, `notify_router_reload` и `pipeline_summary`.
+
+**Граф и история обоих прогонов DAG в Airflow UI (Grid + Graph):**
 
 ![Airflow TaskFlow DAG: Grid и Graph для обоих сценариев](docs/images/airflow_dag.png)
+
+**Сравнение PSI по 10 поведенческим признакам (контрольный батч против высокого сезона):**
 
 ![Сравнение PSI по признакам: стабильный батч vs сезонный дрифт](docs/images/drift_psi_comparison.png)
 
 ### 2. AutoML с PyCaret, OOF-подбор порога и трекинг в MLflow
-Задача `train_automl_pycaret` ([src/train_automl.py](src/train_automl.py)) выполняется в изолированном виртуальном окружении `/opt/ml_venv` внутри контейнера Airflow. Пайплайн `setup(log_experiment=True) -> compare_models(sort='F1') -> finalize_model() -> save_model()` автоматически сравнил 6 алгоритмов на 5-fold CV (на 26 engineered-признаках из `src/features.py`):
+Задача `train_automl_pycaret` ([src/train_automl.py](src/train_automl.py)) выполняется в изолированном виртуальном окружении `/opt/ml_venv` внутри контейнера Airflow. Пайплайн PyCaret (`setup(log_experiment=True)`, `compare_models(sort='F1')`, `finalize_model()`, `save_model()`) автоматически сравнил 6 алгоритмов на 5-fold CV (на 26 engineered-признаках из `src/features.py`):
 
 | Алгоритм (PyCaret 5-fold CV, thr=0.50) | Accuracy | AUC | Recall | Precision | F1 | Время (с) |
 |---|---:|---:|---:|---:|---:|---:|
@@ -242,9 +238,13 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 - **Chi-square test (Buyer Capture / Recall):** `chi2 = 52.9242`, **`p = 3.47e-13`** (`< 0.0167`, значимо после поправки Бонферрони).
 - **Chi-square test (общая Accuracy):** `chi2 = 0.0979`, `p = 0.7544` - подтверждает, почему при дисбалансе классов `Accuracy` не отражает реальный прирост качества и прибыли.
 
-**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Пакет [src/ab_testing/](src/ab_testing/runner.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook. Дополнительный разбор динамики трафика, сегментов (`VisitorType`, `Weekend`, `PageValues`), bootstrap 95% ДИ и чувствительности юнит-экономики вынесен в [notebooks/03_ab_test_analysis.ipynb](notebooks/03_ab_test_analysis.ipynb).
+**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (рост с `0.5437` до `0.6753`), PR-AUC (с `0.6351` до `0.6879`), охвату покупателей (с `44.8%` до `72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Пакет [src/ab_testing/](src/ab_testing/runner.py) автоматически перевёл **v2** из **`Staging`** в **`Production`** (архивировав **v1**) и обновил роутер через webhook. Дополнительный разбор динамики трафика, сегментов (`VisitorType`, `Weekend`, `PageValues`), bootstrap 95% ДИ и чувствительности юнит-экономики вынесен в [notebooks/03_ab_test_analysis.ipynb](notebooks/03_ab_test_analysis.ipynb).
+
+**Сравнение ML-метрик и ROC-кривых на живом трафике A/B-теста:**
 
 ![Сравнение ML-метрик и ROC-кривых в A/B-тесте](docs/images/ab_metrics_comparison.png)
+
+**Матрицы ошибок и инкрементальный бизнес-эффект на 1 000 сессий:**
 
 ![Матрицы ошибок и инкрементальный бизнес-эффект](docs/images/ab_confusion_and_revenue.png)
 
@@ -267,18 +267,18 @@ docker compose up -d --build
 Воспроизведение полного сценария от baseline до автопромоушена в `Production`:
 
 ```bash
-# 2. Подготовить сплиты и зарегистрировать базовую Model A (v1 -> Production)
+# 2. Подготовить сплиты и зарегистрировать базовую Model A (v1 в Production)
 docker exec ecommerce-ab-router python -m src.train_baseline
 curl -X POST http://localhost:8000/webhook/reload
 
 # 3. В Airflow UI (http://localhost:8080) включить DAG ecommerce_drift_retrain_ab и запустить:
-#    - с конфигом {"batch_mode": "no_drift"} -> проверка ветки skip_retraining
-#    - с конфигом {"batch_mode": "drift"}    -> PyCaret AutoML + OOF thr -> MLflow Staging -> webhook reload
+#    - с конфигом {"batch_mode": "no_drift"} для проверки ветки skip_retraining
+#    - с конфигом {"batch_mode": "drift"} для запуска PyCaret AutoML, OOF-порога, MLflow Staging и webhook reload
 
-# 4. Прогнать живой A/B-тест через FastAPI (70/30 -> 50/50)
+# 4. Прогнать живой A/B-тест через FastAPI (сплит 70/30, затем 50/50)
 docker exec ecommerce-ab-router python -m src.ab_simulator --router-url http://localhost:8000
 
-# 5. Рассчитать метрики, статтесты, графики и перевести победителя v2 -> Production
+# 5. Рассчитать метрики, статтесты, графики и перевести победителя v2 в Production
 docker exec ecommerce-ab-router python -m src.ab_testing
 
 # Остановка контейнеров
