@@ -93,7 +93,18 @@ class LoadedModel:
 
 
 class ABLogStore:
-    """Thread-safe SQLite + CSV logger for A/B predictions and ground-truth feedback."""
+    """Thread-safe 3NF SQLite + flat CSV logger for A/B predictions and ground-truth feedback.
+
+    3NF schema in ab_logs.db (PRAGMA foreign_keys = ON):
+      - ab_variants(variant_code PK, model_stage)
+      - model_deployments(deployment_id PK, variant_code FK, model_name, model_version,
+                          decision_threshold)
+      - ab_predictions(request_id PK, deployment_id FK, timestamp_utc, user_id,
+                       prediction, probability, latency_ms)
+      - session_features(request_id PK/FK, 16 atomic typed feature columns)
+      - ab_feedback(request_id PK/FK, actual_revenue, net_profit_usd, feedback_utc)
+      - v_ab_predictions_flat (SQL VIEW joining all 5 tables for CSV export & analysis)
+    """
 
     def __init__(self, db_path: Path = AB_LOG_DB, csv_path: Path = AB_LOG_CSV) -> None:
         self.db_path = Path(db_path)
@@ -101,70 +112,225 @@ class ABLogStore:
         self._lock = threading.Lock()
         self._init_storage()
 
+    def _connect(self) -> sqlite3.Connection:
+        conn = sqlite3.connect(self.db_path)
+        conn.execute("PRAGMA foreign_keys = ON")
+        return conn
+
     def _init_storage(self) -> None:
         self.db_path.parent.mkdir(parents=True, exist_ok=True)
         self.csv_path.parent.mkdir(parents=True, exist_ok=True)
 
-        with sqlite3.connect(self.db_path) as conn:
-            conn.execute(
+        with self._connect() as conn:
+            # Drop legacy single-table schema if present before creating 3NF tables
+            existing_cols = {
+                row[1] for row in conn.execute("PRAGMA table_info(ab_predictions)").fetchall()
+            }
+            if existing_cols and "deployment_id" not in existing_cols:
+                conn.execute("DROP TABLE ab_predictions")
+
+            conn.executescript(
                 """
-                CREATE TABLE IF NOT EXISTS ab_predictions (
-                    request_id TEXT PRIMARY KEY,
-                    timestamp_utc TEXT NOT NULL,
-                    user_id TEXT NOT NULL,
-                    model_variant TEXT NOT NULL,
-                    model_stage TEXT NOT NULL,
+                CREATE TABLE IF NOT EXISTS ab_variants (
+                    variant_code TEXT PRIMARY KEY,
+                    model_stage TEXT NOT NULL UNIQUE
+                );
+
+                CREATE TABLE IF NOT EXISTS model_deployments (
+                    deployment_id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    variant_code TEXT NOT NULL,
+                    model_name TEXT NOT NULL,
                     model_version TEXT NOT NULL,
                     decision_threshold REAL NOT NULL DEFAULT 0.5,
-                    prediction INTEGER NOT NULL,
+                    FOREIGN KEY (variant_code) REFERENCES ab_variants(variant_code),
+                    UNIQUE (variant_code, model_name, model_version, decision_threshold)
+                );
+
+                CREATE TABLE IF NOT EXISTS ab_predictions (
+                    request_id TEXT PRIMARY KEY,
+                    deployment_id INTEGER NOT NULL,
+                    timestamp_utc TEXT NOT NULL,
+                    user_id TEXT NOT NULL,
+                    prediction INTEGER NOT NULL CHECK (prediction IN (0, 1)),
                     probability REAL NOT NULL,
-                    offer_shown INTEGER NOT NULL,
                     latency_ms REAL NOT NULL,
-                    actual_revenue INTEGER,
-                    net_profit_usd REAL,
-                    input_features TEXT NOT NULL
-                )
+                    FOREIGN KEY (deployment_id) REFERENCES model_deployments(deployment_id)
+                );
+
+                CREATE TABLE IF NOT EXISTS session_features (
+                    request_id TEXT PRIMARY KEY,
+                    administrative INTEGER NOT NULL,
+                    administrative_duration REAL NOT NULL,
+                    informational INTEGER NOT NULL,
+                    informational_duration REAL NOT NULL,
+                    product_related INTEGER NOT NULL,
+                    product_related_duration REAL NOT NULL,
+                    bounce_rates REAL NOT NULL,
+                    exit_rates REAL NOT NULL,
+                    page_values REAL NOT NULL,
+                    special_day REAL NOT NULL,
+                    operating_systems INTEGER NOT NULL,
+                    browser INTEGER NOT NULL,
+                    region INTEGER NOT NULL,
+                    traffic_type INTEGER NOT NULL,
+                    weekend INTEGER NOT NULL CHECK (weekend IN (0, 1)),
+                    visitor_type TEXT NOT NULL,
+                    FOREIGN KEY (request_id) REFERENCES ab_predictions(request_id)
+                        ON DELETE CASCADE
+                );
+
+                CREATE TABLE IF NOT EXISTS ab_feedback (
+                    request_id TEXT PRIMARY KEY,
+                    actual_revenue INTEGER NOT NULL CHECK (actual_revenue IN (0, 1)),
+                    net_profit_usd REAL NOT NULL,
+                    feedback_utc TEXT NOT NULL,
+                    FOREIGN KEY (request_id) REFERENCES ab_predictions(request_id)
+                        ON DELETE CASCADE
+                );
+
+                CREATE VIEW IF NOT EXISTS v_ab_predictions_flat AS
+                SELECT
+                    p.request_id,
+                    p.timestamp_utc,
+                    p.user_id,
+                    v.variant_code AS model_variant,
+                    v.model_stage,
+                    d.model_version,
+                    d.decision_threshold,
+                    p.prediction,
+                    p.probability,
+                    CASE WHEN p.prediction = 1 THEN 1 ELSE 0 END AS offer_shown,
+                    p.latency_ms,
+                    f.actual_revenue,
+                    f.net_profit_usd,
+                    json_object(
+                        'Administrative', sf.administrative,
+                        'Administrative_Duration', sf.administrative_duration,
+                        'Informational', sf.informational,
+                        'Informational_Duration', sf.informational_duration,
+                        'ProductRelated', sf.product_related,
+                        'ProductRelated_Duration', sf.product_related_duration,
+                        'BounceRates', sf.bounce_rates,
+                        'ExitRates', sf.exit_rates,
+                        'PageValues', sf.page_values,
+                        'SpecialDay', sf.special_day,
+                        'OperatingSystems', sf.operating_systems,
+                        'Browser', sf.browser,
+                        'Region', sf.region,
+                        'TrafficType', sf.traffic_type,
+                        'Weekend', sf.weekend,
+                        'VisitorType', sf.visitor_type
+                    ) AS input_features
+                FROM ab_predictions p
+                JOIN model_deployments d ON p.deployment_id = d.deployment_id
+                JOIN ab_variants v ON d.variant_code = v.variant_code
+                JOIN session_features sf ON p.request_id = sf.request_id
+                LEFT JOIN ab_feedback f ON p.request_id = f.request_id;
                 """
             )
-            # Ensure migration if existing SQLite file was created before decision_threshold column
-            cols = {row[1] for row in conn.execute("PRAGMA table_info(ab_predictions)").fetchall()}
-            if "decision_threshold" not in cols:
-                conn.execute(
-                    "ALTER TABLE ab_predictions ADD COLUMN decision_threshold REAL NOT NULL "
-                    "DEFAULT 0.5"
-                )
+            conn.executemany(
+                "INSERT OR IGNORE INTO ab_variants (variant_code, model_stage) VALUES (?, ?)",
+                [("A", "Production"), ("B", "Staging")],
+            )
             conn.commit()
 
         if not self.csv_path.exists():
             with open(self.csv_path, "w", newline="", encoding="utf-8") as f:
                 csv.writer(f).writerow(CSV_COLUMNS)
 
+    def _get_or_create_deployment_id(
+        self,
+        conn: sqlite3.Connection,
+        variant_code: str,
+        model_stage: str,
+        model_name: str,
+        model_version: str,
+        decision_threshold: float,
+    ) -> int:
+        conn.execute(
+            "INSERT OR IGNORE INTO ab_variants (variant_code, model_stage) VALUES (?, ?)",
+            (variant_code, model_stage),
+        )
+        conn.execute(
+            """
+            INSERT OR IGNORE INTO model_deployments (
+                variant_code, model_name, model_version, decision_threshold
+            ) VALUES (?, ?, ?, ?)
+            """,
+            (variant_code, model_name, model_version, decision_threshold),
+        )
+        row = conn.execute(
+            """
+            SELECT deployment_id FROM model_deployments
+            WHERE variant_code = ? AND model_name = ?
+              AND model_version = ? AND decision_threshold = ?
+            """,
+            (variant_code, model_name, model_version, decision_threshold),
+        ).fetchone()
+        return int(row[0])
+
     def log_prediction(self, record: dict[str, Any]) -> None:
+        feat = (
+            json.loads(record["input_features"])
+            if isinstance(record["input_features"], str)
+            else record["input_features"]
+        )
         with self._lock:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connect() as conn:
+                deployment_id = self._get_or_create_deployment_id(
+                    conn=conn,
+                    variant_code=record["model_variant"],
+                    model_stage=record["model_stage"],
+                    model_name=record.get("model_name", MLFLOW_REGISTERED_MODEL_NAME),
+                    model_version=str(record["model_version"]),
+                    decision_threshold=float(record["decision_threshold"]),
+                )
                 conn.execute(
                     """
                     INSERT OR REPLACE INTO ab_predictions (
-                        request_id, timestamp_utc, user_id, model_variant, model_stage,
-                        model_version, decision_threshold, prediction, probability, offer_shown,
-                        latency_ms, actual_revenue, net_profit_usd, input_features
-                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                        request_id, deployment_id, timestamp_utc, user_id,
+                        prediction, probability, latency_ms
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?)
                     """,
                     (
                         record["request_id"],
+                        deployment_id,
                         record["timestamp_utc"],
                         record["user_id"],
-                        record["model_variant"],
-                        record["model_stage"],
-                        record["model_version"],
-                        record["decision_threshold"],
-                        record["prediction"],
-                        record["probability"],
-                        int(record["offer_shown"]),
-                        record["latency_ms"],
-                        record.get("actual_revenue"),
-                        record.get("net_profit_usd"),
-                        record["input_features"],
+                        int(record["prediction"]),
+                        float(record["probability"]),
+                        float(record["latency_ms"]),
+                    ),
+                )
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO session_features (
+                        request_id, administrative, administrative_duration,
+                        informational, informational_duration,
+                        product_related, product_related_duration,
+                        bounce_rates, exit_rates, page_values, special_day,
+                        operating_systems, browser, region, traffic_type,
+                        weekend, visitor_type
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        record["request_id"],
+                        int(feat["Administrative"]),
+                        float(feat["Administrative_Duration"]),
+                        int(feat["Informational"]),
+                        float(feat["Informational_Duration"]),
+                        int(feat["ProductRelated"]),
+                        float(feat["ProductRelated_Duration"]),
+                        float(feat["BounceRates"]),
+                        float(feat["ExitRates"]),
+                        float(feat["PageValues"]),
+                        float(feat["SpecialDay"]),
+                        int(feat["OperatingSystems"]),
+                        int(feat["Browser"]),
+                        int(feat["Region"]),
+                        int(feat["TrafficType"]),
+                        int(feat["Weekend"]),
+                        str(feat["VisitorType"]),
                     ),
                 )
                 conn.commit()
@@ -175,8 +341,9 @@ class ABLogStore:
     def update_feedback_batch(self, items: list[FeedbackItem]) -> int:
         """Attach ground-truth purchase outcome and incremental campaign net profit."""
         updated = 0
+        now_utc = datetime.now(timezone.utc).isoformat()
         with self._lock:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connect() as conn:
                 cur = conn.cursor()
                 for item in items:
                     row = cur.execute(
@@ -199,37 +366,44 @@ class ABLogStore:
                         net_profit = 0.0
                     cur.execute(
                         """
-                        UPDATE ab_predictions
-                        SET actual_revenue = ?, net_profit_usd = ?
-                        WHERE request_id = ?
+                        INSERT OR REPLACE INTO ab_feedback (
+                            request_id, actual_revenue, net_profit_usd, feedback_utc
+                        ) VALUES (?, ?, ?, ?)
                         """,
-                        (actual, net_profit, item.request_id),
+                        (item.request_id, actual, net_profit, now_utc),
                     )
                     updated += 1
                 conn.commit()
 
-                df = pd.read_sql_query("SELECT * FROM ab_predictions ORDER BY timestamp_utc", conn)
+                df = pd.read_sql_query(
+                    "SELECT * FROM v_ab_predictions_flat ORDER BY timestamp_utc", conn
+                )
                 df.to_csv(self.csv_path, index=False)
         return updated
 
     def reset(self) -> None:
-        """Clear logs before starting a fresh A/B experiment."""
+        """Clear prediction and feedback logs before starting a fresh A/B experiment."""
         with self._lock:
-            with sqlite3.connect(self.db_path) as conn:
+            with self._connect() as conn:
+                conn.execute("DELETE FROM ab_feedback")
+                conn.execute("DELETE FROM session_features")
                 conn.execute("DELETE FROM ab_predictions")
+                conn.execute("DELETE FROM model_deployments")
                 conn.commit()
             with open(self.csv_path, "w", newline="", encoding="utf-8") as f:
                 csv.writer(f).writerow(CSV_COLUMNS)
 
     def summary(self) -> dict[str, Any]:
-        with self._lock, sqlite3.connect(self.db_path) as conn:
+        with self._lock, self._connect() as conn:
             cur = conn.cursor()
             rows = cur.execute(
                 """
-                SELECT model_variant, model_version, COUNT(*), AVG(latency_ms),
-                       SUM(CASE WHEN actual_revenue IS NOT NULL THEN 1 ELSE 0 END)
-                FROM ab_predictions
-                GROUP BY model_variant, model_version
+                SELECT d.variant_code, d.model_version, COUNT(p.request_id),
+                       AVG(p.latency_ms), COUNT(f.request_id)
+                FROM ab_predictions p
+                JOIN model_deployments d ON p.deployment_id = d.deployment_id
+                LEFT JOIN ab_feedback f ON p.request_id = f.request_id
+                GROUP BY d.variant_code, d.model_version
                 """
             ).fetchall()
         return {
@@ -431,6 +605,7 @@ def predict(request: PredictRequest, background_tasks: BackgroundTasks) -> Predi
         "request_id": request_id,
         "timestamp_utc": datetime.now(timezone.utc).isoformat(),
         "user_id": request.user_id,
+        "model_name": state.model_name,
         "model_variant": variant,
         "model_stage": slot.stage,
         "model_version": slot.version,

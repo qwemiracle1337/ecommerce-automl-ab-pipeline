@@ -95,7 +95,7 @@
           <mxGeometry x="690" y="405" width="520" height="225" as="geometry" />
         </mxCell>
 
-        <mxCell id="n_db" value="&lt;b&gt;ab_logs.db (SQLite)&lt;/b&gt;&lt;br&gt;+ logs/ab_predictions.csv&lt;br&gt;3 400 записей с фичами" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#475569;fontSize=11;" vertex="1" parent="grp_ab">
+        <mxCell id="n_db" value="&lt;b&gt;ab_logs.db (SQLite, 3NF)&lt;/b&gt;&lt;br&gt;5 таблиц + SQL VIEW&lt;br&gt;+ logs/ab_predictions.csv" style="shape=cylinder3;whiteSpace=wrap;html=1;boundedLbl=1;backgroundOutline=1;size=10;fillColor=#ffffff;strokeColor=#475569;fontSize=11;" vertex="1" parent="grp_ab">
           <mxGeometry x="25" y="65" width="165" height="90" as="geometry" />
         </mxCell>
 

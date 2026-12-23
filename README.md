@@ -82,7 +82,7 @@
 
 ### ER-диаграмма хранилищ данных
 
-Схема таблиц логирования онлайн-предсказаний (`logs/ab_logs.db`) и реестра моделей/экспериментов (`mlflow.db`, исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
+Обе базы данных приведены к третьей нормальной форме (**3NF**): `logs/ab_logs.db` разделена на 5 нормализованных таблиц (`ab_variants`, `model_deployments`, `ab_predictions`, `session_features` с 16 атомарными признаками и `ab_feedback`) с включёнными внешними ключами и представлением `v_ab_predictions_flat`; рядом показана схема реестра и трекинга `mlflow.db` (исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
 
 ![ER-диаграмма хранилищ данных](docs/images/er_diagram.png)
 

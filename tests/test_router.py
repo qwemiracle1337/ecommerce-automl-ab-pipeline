@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import sqlite3
 from pathlib import Path
 
 import numpy as np
@@ -101,3 +102,30 @@ def test_router_dynamic_traffic_and_logging(tmp_path: Path):
     assert set(df["model_variant"]) == {"A", "B"}
     # Incremental TP value = $45 * 0.15 - $1.50 = $5.25
     assert df.loc[df["model_variant"] == "B", "net_profit_usd"].iloc[0] == 5.25
+
+    # Verify 3NF SQLite tables, atomic session_features, and flat SQL view
+    with sqlite3.connect(tmp_path / "test_ab.db") as conn:
+        tables = {
+            r[0]
+            for r in conn.execute(
+                "SELECT name FROM sqlite_master WHERE type IN ('table', 'view')"
+            ).fetchall()
+        }
+        assert {
+            "ab_variants",
+            "model_deployments",
+            "ab_predictions",
+            "session_features",
+            "ab_feedback",
+            "v_ab_predictions_flat",
+        }.issubset(tables)
+        assert conn.execute("SELECT COUNT(*) FROM ab_variants").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM model_deployments").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM ab_predictions").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM session_features").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM ab_feedback").fetchone()[0] == 2
+        pv = conn.execute(
+            "SELECT page_values FROM session_features WHERE request_id = ?",
+            (body_b["request_id"],),
+        ).fetchone()[0]
+        assert pv == 14.5
