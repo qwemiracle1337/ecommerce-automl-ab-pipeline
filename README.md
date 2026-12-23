@@ -82,7 +82,7 @@
 
 ### ER-диаграмма хранилищ данных
 
-Обе базы данных приведены к третьей нормальной форме (**3NF**): `logs/ab_logs.db` разделена на 5 нормализованных таблиц (`ab_variants`, `model_deployments`, `ab_predictions`, `session_features` с 16 атомарными признаками и `ab_feedback`) с включёнными внешними ключами и представлением `v_ab_predictions_flat`; рядом показана схема реестра и трекинга `mlflow.db` (исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
+Логическая и физическая схема БД A/B-роутера `logs/ab_logs.db` в третьей нормальной форме (**3NF**, `PRAGMA foreign_keys = ON`): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat` (исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
 
 ![ER-диаграмма хранилищ данных](docs/images/er_diagram.png)
 

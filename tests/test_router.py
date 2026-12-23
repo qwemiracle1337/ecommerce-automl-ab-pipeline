@@ -103,7 +103,7 @@ def test_router_dynamic_traffic_and_logging(tmp_path: Path):
     # Incremental TP value = $45 * 0.15 - $1.50 = $5.25
     assert df.loc[df["model_variant"] == "B", "net_profit_usd"].iloc[0] == 5.25
 
-    # Verify 3NF SQLite tables, atomic session_features, and flat SQL view
+    # Verify 3NF domain SQLite tables, atomic user_sessions features, and flat SQL view
     with sqlite3.connect(tmp_path / "test_ab.db") as conn:
         tables = {
             r[0]
@@ -112,20 +112,25 @@ def test_router_dynamic_traffic_and_logging(tmp_path: Path):
             ).fetchall()
         }
         assert {
-            "ab_variants",
+            "users",
+            "user_sessions",
             "model_deployments",
-            "ab_predictions",
-            "session_features",
-            "ab_feedback",
+            "predictions",
+            "purchase_feedback",
             "v_ab_predictions_flat",
         }.issubset(tables)
-        assert conn.execute("SELECT COUNT(*) FROM ab_variants").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM users").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM user_sessions").fetchone()[0] == 2
         assert conn.execute("SELECT COUNT(*) FROM model_deployments").fetchone()[0] == 2
-        assert conn.execute("SELECT COUNT(*) FROM ab_predictions").fetchone()[0] == 2
-        assert conn.execute("SELECT COUNT(*) FROM session_features").fetchone()[0] == 2
-        assert conn.execute("SELECT COUNT(*) FROM ab_feedback").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM predictions").fetchone()[0] == 2
+        assert conn.execute("SELECT COUNT(*) FROM purchase_feedback").fetchone()[0] == 2
         pv = conn.execute(
-            "SELECT page_values FROM session_features WHERE request_id = ?",
+            """
+            SELECT s.page_values
+            FROM predictions p
+            JOIN user_sessions s ON p.session_id = s.session_id
+            WHERE p.request_id = ?
+            """,
             (body_b["request_id"],),
         ).fetchone()[0]
         assert pv == 14.5
