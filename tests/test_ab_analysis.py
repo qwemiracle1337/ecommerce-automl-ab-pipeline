@@ -7,7 +7,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from src.ab_analysis import evaluate_ab_dataframe
+from src.ab_testing.stats import evaluate_ab_dataframe
 
 
 def test_ab_analysis_promotes_significantly_better_model():

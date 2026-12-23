@@ -105,7 +105,15 @@ ecommerce-automl-ab-pipeline/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py
-│   └── schemas.py
+│   ├── schemas.py
+│   ├── api/
+│   │   └── routes.py
+│   ├── infrastructure/
+│   │   └── mlflow_loader.py
+│   ├── repositories/
+│   │   └── ab_log_repository.py
+│   └── services/
+│       └── ab_router_service.py
 ├── dags/
 │   └── drift_retrain_ab_dag.py
 ├── data/
@@ -132,6 +140,14 @@ ecommerce-automl-ab-pipeline/
 ├── reports/
 ├── src/
 │   ├── __init__.py
+│   ├── ab_testing/
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── metrics.py
+│   │   ├── plotting.py
+│   │   ├── promotion.py
+│   │   ├── runner.py
+│   │   └── stats.py
 │   ├── config.py
 │   ├── data_prep.py
 │   ├── drift.py
@@ -139,8 +155,7 @@ ecommerce-automl-ab-pipeline/
 │   ├── train_baseline.py
 │   ├── train_automl.py
 │   ├── register_model.py
-│   ├── ab_simulator.py
-│   └── ab_analysis.py
+│   └── ab_simulator.py
 ├── tests/
 │   ├── test_drift.py
 │   ├── test_features.py
@@ -224,7 +239,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 - **Chi-square test (Buyer Capture / Recall):** `chi2 = 52.9242`, **`p = 3.47e-13`** (`< 0.0167`, значимо после поправки Бонферрони).
 - **Chi-square test (общая Accuracy):** `chi2 = 0.0979`, `p = 0.7544` - подтверждает, почему при дисбалансе классов `Accuracy` не отражает реальный прирост качества и прибыли.
 
-**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Скрипт [src/ab_analysis.py](src/ab_analysis.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook.
+**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Пакет [src/ab_testing/](src/ab_testing/runner.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook.
 
 ![Сравнение ML-метрик и ROC-кривых в A/B-тесте](docs/images/ab_metrics_comparison.png)
 
@@ -261,7 +276,7 @@ curl -X POST http://localhost:8000/webhook/reload
 docker exec ecommerce-ab-router python -m src.ab_simulator --router-url http://localhost:8000
 
 # 5. Рассчитать метрики, статтесты, графики и перевести победителя v2 -> Production
-docker exec ecommerce-ab-router python -m src.ab_analysis
+docker exec ecommerce-ab-router python -m src.ab_testing
 
 # Остановка контейнеров
 docker compose down

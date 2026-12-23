@@ -9,7 +9,10 @@ import numpy as np
 import pandas as pd
 from fastapi.testclient import TestClient
 
-from app.main import ABLogStore, LoadedModel, app, state
+from app.infrastructure.mlflow_loader import LoadedModel, MLflowModelLoader
+from app.main import create_app
+from app.repositories.ab_log_repository import ABLogRepository
+from app.services.ab_router_service import ABRouterService
 
 
 class DummyModel:
@@ -47,16 +50,20 @@ SAMPLE_FEATURES = {
 
 
 def test_router_dynamic_traffic_and_logging(tmp_path: Path):
-    state.log_store = ABLogStore(
+    repo = ABLogRepository(
         db_path=tmp_path / "test_ab.db",
         csv_path=tmp_path / "test_ab.csv",
     )
-    state.model_a = LoadedModel(model=DummyModel(0.2), stage="Production", version="1")
-    state.model_b = LoadedModel(model=DummyModel(0.8), stage="Staging", version="2")
-    state.traffic_b_percent = 50
-    state.routing_mode = "deterministic"
+    service = ABRouterService(
+        repository=repo,
+        model_loader=MLflowModelLoader(),
+        traffic_b_percent=50,
+        routing_mode="deterministic",
+    )
+    service.model_a = LoadedModel(model=DummyModel(0.2), stage="Production", version="1")
+    service.model_b = LoadedModel(model=DummyModel(0.8), stage="Staging", version="2")
 
-    client = TestClient(app)
+    client = TestClient(create_app(service=service))
 
     # Check health
     h = client.get("/health")

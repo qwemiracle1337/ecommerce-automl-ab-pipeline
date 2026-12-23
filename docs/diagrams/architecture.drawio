@@ -99,7 +99,7 @@
           <mxGeometry x="25" y="65" width="165" height="90" as="geometry" />
         </mxCell>
 
-        <mxCell id="n_stat" value="&lt;b&gt;src/ab_analysis.py&lt;/b&gt;&lt;br&gt;F1, PR-AUC, Incremental Profit&lt;br&gt;Welch t-test, Chi2, Bonferroni,&lt;br&gt;Power (98.5%), SRM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="grp_ab">
+        <mxCell id="n_stat" value="&lt;b&gt;src/ab_testing/&lt;/b&gt;&lt;br&gt;F1, PR-AUC, Incremental Profit&lt;br&gt;Welch t-test, Chi2, Bonferroni,&lt;br&gt;Power (98.5%), SRM" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#dbeafe;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="grp_ab">
           <mxGeometry x="225" y="50" width="270" height="82" as="geometry" />
         </mxCell>
 
