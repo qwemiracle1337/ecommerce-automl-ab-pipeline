@@ -208,4 +208,11 @@ def run_pycaret_automl(
 
 
 if __name__ == "__main__":
-    run_pycaret_automl()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Run PyCaret AutoML with OOF F1 threshold tuning.")
+    parser.add_argument("--print-json", action="store_true", help="Print compact JSON to stdout.")
+    args = parser.parse_args()
+    res = run_pycaret_automl()
+    if args.print_json:
+        print(json.dumps(res, ensure_ascii=False))

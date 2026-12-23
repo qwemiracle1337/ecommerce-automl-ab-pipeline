@@ -25,16 +25,23 @@ MIN_STAGING_AUC = 0.75
 
 def register_candidate_to_staging(
     automl_meta_path: Path | None = None,
+    automl_meta: dict[str, Any] | None = None,
     min_f1: float = MIN_STAGING_F1,
     min_auc: float = MIN_STAGING_AUC,
 ) -> dict[str, Any]:
-    """Register the latest PyCaret candidate run in MLflow Model Registry -> Staging."""
-    meta_path = automl_meta_path or (REPORTS_DIR / "automl_result.json")
-    if not meta_path.exists():
-        raise FileNotFoundError(f"AutoML metadata not found at {meta_path}")
+    """Register the PyCaret candidate run in MLflow Model Registry -> Staging.
 
-    with open(meta_path, encoding="utf-8") as f:
-        meta = json.load(f)
+    Accepts either an in-memory ``automl_meta`` dict (e.g. passed from Airflow XCom)
+    or reads from ``automl_meta_path`` / ``reports/automl_result.json``.
+    """
+    if automl_meta is not None:
+        meta = automl_meta
+    else:
+        meta_path = automl_meta_path or (REPORTS_DIR / "automl_result.json")
+        if not meta_path.exists():
+            raise FileNotFoundError(f"AutoML metadata not found at {meta_path}")
+        with open(meta_path, encoding="utf-8") as f:
+            meta = json.load(f)
 
     cv_f1 = float(meta["cv_metrics"].get("oof_f1_tuned", meta["cv_metrics"]["cv_f1"]))
     cv_auc = float(meta["cv_metrics"]["cv_auc"])
@@ -84,6 +91,7 @@ def register_candidate_to_staging(
         "run_id": meta["candidate_run_id"],
         "cv_metrics": meta["cv_metrics"],
     }
+    REPORTS_DIR.mkdir(parents=True, exist_ok=True)
     with open(REPORTS_DIR / "registered_staging_model.json", "w", encoding="utf-8") as f:
         json.dump(reg_info, f, indent=2, ensure_ascii=False)
 
@@ -100,4 +108,14 @@ def register_candidate_to_staging(
 
 
 if __name__ == "__main__":
-    register_candidate_to_staging()
+    import argparse
+
+    parser = argparse.ArgumentParser(description="Register AutoML candidate to MLflow Staging.")
+    parser.add_argument("--meta-json", type=str, default=None, help="Inline XCom JSON metadata.")
+    parser.add_argument("--print-json", action="store_true", help="Print compact JSON to stdout.")
+    args = parser.parse_args()
+
+    inline_meta = json.loads(args.meta_json) if args.meta_json else None
+    info = register_candidate_to_staging(automl_meta=inline_meta)
+    if args.print_json:
+        print(json.dumps(info, ensure_ascii=False))
