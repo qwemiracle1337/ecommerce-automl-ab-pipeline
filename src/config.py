@@ -109,6 +109,7 @@ TRAFFIC_B_PERCENT = int(os.getenv("TRAFFIC_B_PERCENT", "30"))
 ROUTING_MODE = os.getenv("ROUTING_MODE", "deterministic")
 AB_LOG_CSV = ROOT_DIR / os.getenv("AB_LOG_CSV", "logs/ab_predictions.csv")
 AB_LOG_DB = ROOT_DIR / os.getenv("AB_LOG_DB", "logs/ab_logs.db")
+DATABASE_URL = os.getenv("DATABASE_URL", f"sqlite:///{AB_LOG_DB.as_posix()}")
 
 # Incremental campaign unit economics (configurable business assumptions, USD)
 ORDER_MARGIN_USD = float(os.getenv("ORDER_MARGIN_USD", "45.0"))

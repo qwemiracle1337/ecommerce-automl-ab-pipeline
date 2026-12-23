@@ -1,4 +1,22 @@
 services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: ecommerce-airflow-postgres
+    ports:
+      - "${POSTGRES_HOST_PORT:-5433}:5432"
+    environment:
+      - POSTGRES_USER=${AIRFLOW_DB_USER:-airflow}
+      - POSTGRES_PASSWORD=${AIRFLOW_DB_PASSWORD:-airflow}
+      - POSTGRES_DB=${AIRFLOW_DB_NAME:-airflow}
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./docker/init_postgres.sql:/docker-entrypoint-initdb.d/init_postgres.sql:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER:-airflow} -d ${AIRFLOW_DB_NAME:-airflow}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+
   mlflow:
     build:
       context: .
@@ -22,6 +40,7 @@ services:
     ports:
       - "8000:8000"
     environment:
+      - DATABASE_URL=postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@postgres:5432/${AB_ROUTER_DB_NAME:-ab_router}
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - MLFLOW_EXPERIMENT_NAME=${MLFLOW_EXPERIMENT_NAME:-ecommerce-purchase-automl}
       - MLFLOW_REGISTERED_MODEL_NAME=${MLFLOW_REGISTERED_MODEL_NAME:-ecommerce-purchase-model}
@@ -33,6 +52,8 @@ services:
     volumes:
       - ./:/opt/project
     depends_on:
+      postgres:
+        condition: service_healthy
       mlflow:
         condition: service_healthy
     healthcheck:
@@ -49,11 +70,11 @@ services:
     ports:
       - "8080:8080"
     environment:
-      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__CORE__EXECUTOR=LocalExecutor
       - AIRFLOW__CORE__LOAD_EXAMPLES=False
       - AIRFLOW__CORE__DAGS_FOLDER=/opt/project/dags
-      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
-      - AIRFLOW__WEBSERVER__SECRET_KEY=ecommerce-automl-ab-secret-key
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@postgres:5432/${AIRFLOW_DB_NAME:-airflow}
+      - AIRFLOW__WEBSERVER__SECRET_KEY=${AIRFLOW_SECRET_KEY:-ecommerce-automl-ab-secret-key}
       - AIRFLOW__API__AUTH_BACKENDS=airflow.api.auth.backend.basic_auth
       - PROJECT_DIR=/opt/project
       - ML_PYTHON=/opt/ml_venv/bin/python
@@ -63,8 +84,10 @@ services:
       - DRIFT_BATCH_MODE=${DRIFT_BATCH_MODE:-drift}
     volumes:
       - ./:/opt/project
-      - airflow_db:/opt/airflow
+      - airflow_logs:/opt/airflow/logs
     depends_on:
+      postgres:
+        condition: service_healthy
       mlflow:
         condition: service_healthy
       ab-router:
@@ -78,5 +101,6 @@ services:
       "
 
 volumes:
+  postgres_data:
   mlflow_data:
-  airflow_db:
+  airflow_logs:

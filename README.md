@@ -2,7 +2,7 @@
 
 # E-Commerce Purchase Prediction: AutoML Retraining & A/B Testing Pipeline
 
-Полный production-ориентированный MLOps-пайплайн для прогнозирования покупки в интернет-магазине: глубокий EDA и Feature Engineering, мониторинг сезонного дрифта данных в **Apache Airflow**, автоматический выбор лучшей модели через **PyCaret AutoML** с out-of-fold подбором порога, версионирование и управление стадиями в **MLflow Model Registry** (`Staging` -> `Production`), онлайн A/B-маршрутизация на **FastAPI** и статистическая оценка инкрементального бизнес-эффекта.
+Полный production-ориентированный MLOps-пайплайн для прогнозирования покупки в интернет-магазине: EDA и Feature Engineering, мониторинг сезонного дрифта данных в **Apache Airflow**, автоматический выбор лучшей модели через **PyCaret AutoML** с out-of-fold подбором порога, версионирование и управление стадиями в **MLflow Model Registry** (`Staging` -> `Production`), онлайн A/B-маршрутизация на **FastAPI** и статистическая оценка инкрементального бизнес-эффекта.
 
 **Презентация проекта:** [PDF](docs/presentation/ab_pipeline_presentation.pdf) | [PPTX](docs/presentation/ab_pipeline_presentation.pptx)
 
@@ -10,6 +10,8 @@
 - [Бизнес-задача и целевые метрики](#бизнес-задача-и-целевые-метрики)
 - [Датасет, EDA, Feature Engineering и сезонный дрифт](#датасет-eda-feature-engineering-и-сезонный-дрифт)
 - [Архитектура системы](#архитектура-системы)
+  - [Use Case диаграмма](#use-case-диаграмма)
+  - [ER-диаграмма хранилищ данных](#er-диаграмма-хранилищ-данных)
   - [Синхронные и асинхронные взаимодействия](#синхронные-и-асинхронные-взаимодействия)
   - [Выбор FastAPI вместо Flask](#выбор-fastapi-вместо-flask)
   - [Структура репозитория](#структура-репозитория)
@@ -68,27 +70,25 @@
 
 ## Архитектура системы
 
-Стек поднимается одной командой через `docker compose up -d --build` из 3 изолированных контейнеров на Python 3.11:
+Стек поднимается одной командой через `docker compose up -d --build` из 4 изолированных контейнеров (PostgreSQL 16, MLflow, FastAPI A/B Router, Airflow `LocalExecutor` на Python 3.11; исходник схемы: [architecture.drawio](docs/diagrams/architecture.drawio)):
 
-```mermaid
-flowchart LR
-    Data["UCI E-Commerce Batches<br/>(zero-overlap splits)"] --> Airflow["Airflow DAG (@daily / manual)<br/>PSI & KS-test Branch"]
-    Airflow -->|"PSI <= 0.20"| Skip["skip_retraining"]
-    Airflow -->|"PSI > 0.20"| PyCaret["PyCaret AutoML + FE<br/>(6 моделей, 5-fold CV + OOF thr)"]
-    PyCaret -->|"log_experiment=True"| MLflow["MLflow Tracking &<br/>Model Registry (:5000)"]
-    PyCaret --> Reg["Register v2 -> Staging<br/>(tag: decision_threshold)"]
-    Reg --> MLflow
-    Reg -->|"HTTP POST Webhook<br/>/webhook/reload"| Router["FastAPI A/B Router (:8000)<br/>Prod v1 (A) vs Staging v2 (B)"]
-    MLflow -->|"HTTP Artifacts + Tags"| Router
-    Router -->|"BackgroundTasks (async)"| Logs["SQLite + logs/ab_predictions.csv"]
-    Logs --> Analysis["A/B Statistical Analysis<br/>F1, PR-AUC, Welch t-test, Chi2"]
-    Analysis -->|"p < 0.05 & Lift > 0"| Promote["Promote v2 -> Production<br/>Archive v1"]
-    Promote --> MLflow
-```
+![Архитектура MLOps-пайплайна](docs/images/architecture.png)
+
+### Use Case диаграмма
+
+Основные сценарии взаимодействия интернет-магазина (API-клиента) и ML-инженера / аналитика с платформой (исходник: [use_case.drawio](docs/diagrams/use_case.drawio)):
+
+![Use Case диаграмма](docs/images/use_case.png)
+
+### ER-диаграмма хранилищ данных
+
+Физическая ER-диаграмма БД A/B-роутера (`PostgreSQL 16`, база `ab_router`, SQLAlchemy Core; в unit-тестах CI используется SQLite) из DBeaver в третьей нормальной форме (**3NF**): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat`:
+
+![ER-диаграмма PostgreSQL ab_router из DBeaver](docs/images/er_diagram.png)
 
 ### Синхронные и асинхронные взаимодействия
 - **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
-- **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в SQLite и CSV выполняется в фоне.
+- **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в PostgreSQL 16 (`ab_router`) и CSV выполняется в фоне.
 - **Обновление моделей (`Airflow -> FastAPI`) - через Webhook (`POST /webhook/reload`):** Airflow сам уведомляет роутер сразу после регистрации новой версии в `Staging`, без polling-трафика и рестарта сервиса.
 - **Масштабирование в высоконагруженный продакшен:** при росте нагрузки свыше нескольких сотен RPS фоновая запись из `BackgroundTasks` заменяется на продюсер в брокер сообщений (**Kafka / RabbitMQ / NATS**) с отдельным консюмером в ClickHouse/PostgreSQL без изменения контракта `/predict`.
 
@@ -105,7 +105,15 @@ ecommerce-automl-ab-pipeline/
 ├── app/
 │   ├── __init__.py
 │   ├── main.py
-│   └── schemas.py
+│   ├── schemas.py
+│   ├── api/
+│   │   └── routes.py
+│   ├── infrastructure/
+│   │   └── mlflow_loader.py
+│   ├── repositories/
+│   │   └── ab_log_repository.py
+│   └── services/
+│       └── ab_router_service.py
 ├── dags/
 │   └── drift_retrain_ab_dag.py
 ├── data/
@@ -114,8 +122,12 @@ ecommerce-automl-ab-pipeline/
 ├── docker/
 │   ├── Dockerfile.airflow
 │   ├── Dockerfile.mlflow
-│   └── Dockerfile.router
+│   ├── Dockerfile.router
+│   └── init_postgres.sql
 ├── docs/
+│   ├── diagrams/
+│   │   ├── architecture.drawio
+│   │   └── use_case.drawio
 │   ├── images/
 │   └── presentation/
 │       ├── ab_pipeline_presentation.pdf
@@ -124,10 +136,19 @@ ecommerce-automl-ab-pipeline/
 ├── models/
 ├── notebooks/
 │   ├── 01_eda_and_seasonal_drift.ipynb
-│   └── 02_baseline_and_model_experiments.ipynb
+│   ├── 02_baseline_and_model_experiments.ipynb
+│   └── 03_ab_test_analysis.ipynb
 ├── reports/
 ├── src/
 │   ├── __init__.py
+│   ├── ab_testing/
+│   │   ├── __init__.py
+│   │   ├── __main__.py
+│   │   ├── metrics.py
+│   │   ├── plotting.py
+│   │   ├── promotion.py
+│   │   ├── runner.py
+│   │   └── stats.py
 │   ├── config.py
 │   ├── data_prep.py
 │   ├── drift.py
@@ -135,8 +156,7 @@ ecommerce-automl-ab-pipeline/
 │   ├── train_baseline.py
 │   ├── train_automl.py
 │   ├── register_model.py
-│   ├── ab_simulator.py
-│   └── ab_analysis.py
+│   └── ab_simulator.py
 ├── tests/
 │   ├── test_drift.py
 │   ├── test_features.py
@@ -154,10 +174,12 @@ ecommerce-automl-ab-pipeline/
 ## Этапы работы пайплайна и реальные результаты
 
 ### 1. Мониторинг Data Drift и ветвление в Airflow
-DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retrain_ab_dag.py)) запускается ежедневно (`@daily`) или вручную с параметром `batch_mode`. Задача `check_data_drift` (`BranchPythonOperator`) вычисляет PSI и двухвыборочный KS-тест по 10 поведенческим признакам:
+DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retrain_ab_dag.py)) построен на **TaskFlow API** (`@dag`, `@task`, `@task.branch`, `@daily`, `max_active_runs=1`, `catchup=False`, типизированные `Param`) поверх **PostgreSQL 16 + LocalExecutor**. Между задачами по **XCom** передаются только компактные идентификаторы и ссылки (`max_psi`, `candidate_run_id`, `model_uri`, `decision_threshold`, `version`), а финальные узлы используют явные `TriggerRule`: `pipeline_summary` (`NONE_FAILED_MIN_ONE_SUCCESS`) сводит обе ветки ветвления, `notify_pipeline_failure` (`ONE_FAILED`) служит точкой алертинга при сбое. Задача `check_data_drift` вычисляет PSI и двухвыборочный KS-тест по 10 поведенческим признакам:
 
 - **Сценарий 1 (`run_1_no_drift`, весенний контрольный батч):** `max_psi = 0.0147 <= 0.20`, все KS `p-value >= 0.41`. DAG переходит в `skip_retraining`, переобучение корректно пропускается (`skipped`).
 - **Сценарий 2 (`run_2_seasonal_drift`, высокий сезон Sep-Dec):** `max_psi = 1.7142 > 0.20` (`SpecialDay`: `1.7142`, `ProductRelated`: `0.1323` при росте среднего на `+66.5%`, `ProductRelated_Duration`: `0.1182` при росте `+67.1%`, `PageValues`: `+49.7%`), KS-тест фиксирует статистически значимый сдвиг по 9 из 10 признаков (`p < 0.02`, на ключевых фичах `p < 1e-14`). DAG запускает ветку `train_automl_pycaret -> register_model_staging -> notify_router_reload`.
+
+![Airflow TaskFlow DAG: Grid и Graph для обоих сценариев](docs/images/airflow_dag.png)
 
 ![Сравнение PSI по признакам: стабильный батч vs сезонный дрифт](docs/images/drift_psi_comparison.png)
 
@@ -173,7 +195,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 | Light Gradient Boosting Machine | 0.8411 | 0.8361 | 0.5121 | 0.6514 | 0.5724 | 0.142 |
 | Extra Trees Classifier | 0.8405 | 0.8545 | 0.5000 | 0.6528 | 0.5658 | 0.184 |
 
-После качественного Feature Engineering (`log1p`, `has_page_values`, OHE номинальных категорий) **регуляризованная Logistic Regression** вышла на 1-е место по CV F1 (`0.5957`), а честный **5-fold out-of-fold подбор порога** (`tune_oof_f1_threshold`) нашёл оптимальный порог **`0.29`**, подняв OOF CV F1 до **`0.6536`** (`OOF Recall = 0.7091`, `OOF Precision = 0.6062`, `OOF PR-AUC = 0.6274`) без подглядывания в отложенный тест.
+После преобразований признаков (`log1p`, `has_page_values`, OHE номинальных категорий) **регуляризованная Logistic Regression** вышла на 1-е место по CV F1 (`0.5957`), а **5-fold out-of-fold подбор порога** (`tune_oof_f1_threshold`) нашёл оптимальный порог **`0.29`**, подняв OOF CV F1 до **`0.6536`** (`OOF Recall = 0.7091`, `OOF Precision = 0.6062`, `OOF PR-AUC = 0.6274`) без подглядывания в отложенный тест.
 
 ![Эксперименты PyCaret и базовой модели в MLflow Tracking UI](docs/images/mlflow_experiments.png)
 
@@ -183,7 +205,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 
 ### 4. FastAPI A/B-роутер и динамический сплит трафика
 Сервис [app/main.py](app/main.py) загружает `Production` (вариант **A**) и `Staging` (вариант **B**) вместе с их тегами `decision_threshold` напрямую из MLflow Registry по HTTP (`--serve-artifacts`) и применяет ту же функцию `prepare_model_frame` из `src/features.py`:
-- `POST /predict` - синхронное предсказание с детерминированным (`md5(user_id) % 100`) или случайным распределением и асинхронным логированием в SQLite + `logs/ab_predictions.csv`.
+- `POST /predict` - синхронное предсказание с детерминированным (`md5(user_id) % 100`) или случайным распределением и асинхронным логированием в PostgreSQL 16 + `logs/ab_predictions.csv`.
 - `GET/POST /traffic` - динамическое изменение пропорций трафика без перезапуска сервиса.
 - `POST /webhook/reload` - горячая перезагрузка моделей и порогов по webhook от Airflow.
 - `POST /feedback`, `POST /feedback/batch` - приём фактических исходов покупок и расчёт инкрементальной прибыли по каждой сессии.
@@ -220,7 +242,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 - **Chi-square test (Buyer Capture / Recall):** `chi2 = 52.9242`, **`p = 3.47e-13`** (`< 0.0167`, значимо после поправки Бонферрони).
 - **Chi-square test (общая Accuracy):** `chi2 = 0.0979`, `p = 0.7544` - подтверждает, почему при дисбалансе классов `Accuracy` не отражает реальный прирост качества и прибыли.
 
-**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Скрипт [src/ab_analysis.py](src/ab_analysis.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook.
+**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Пакет [src/ab_testing/](src/ab_testing/runner.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook. Дополнительный разбор динамики трафика, сегментов (`VisitorType`, `Weekend`, `PageValues`), bootstrap 95% ДИ и чувствительности юнит-экономики вынесен в [notebooks/03_ab_test_analysis.ipynb](notebooks/03_ab_test_analysis.ipynb).
 
 ![Сравнение ML-метрик и ROC-кривых в A/B-тесте](docs/images/ab_metrics_comparison.png)
 
@@ -233,7 +255,7 @@ git clone https://github.com/qwemiracle1337/ecommerce-automl-ab-pipeline.git
 cd ecommerce-automl-ab-pipeline
 cp .env.example .env
 
-# 1. Поднять стек MLflow (:5000) + FastAPI A/B Router (:8000) + Airflow (:8080)
+# 1. Поднять стек PostgreSQL + MLflow (:5000) + FastAPI A/B Router (:8000) + Airflow (:8080)
 docker compose up -d --build
 ```
 
@@ -257,7 +279,7 @@ curl -X POST http://localhost:8000/webhook/reload
 docker exec ecommerce-ab-router python -m src.ab_simulator --router-url http://localhost:8000
 
 # 5. Рассчитать метрики, статтесты, графики и перевести победителя v2 -> Production
-docker exec ecommerce-ab-router python -m src.ab_analysis
+docker exec ecommerce-ab-router python -m src.ab_testing
 
 # Остановка контейнеров
 docker compose down
