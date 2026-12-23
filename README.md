@@ -82,9 +82,9 @@
 
 ### ER-диаграмма хранилищ данных
 
-Логическая и физическая схема БД A/B-роутера (`PostgreSQL 16`, база `ab_router`, SQLAlchemy Core; в unit-тестах CI используется SQLite) в третьей нормальной форме (**3NF**): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat` (исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
+Физическая ER-диаграмма БД A/B-роутера (`PostgreSQL 16`, база `ab_router`, SQLAlchemy Core; в unit-тестах CI используется SQLite) из DBeaver в третьей нормальной форме (**3NF**): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat`:
 
-![ER-диаграмма хранилищ данных](docs/images/er_diagram.png)
+![ER-диаграмма PostgreSQL ab_router из DBeaver](docs/images/er_diagram.png)
 
 ### Синхронные и асинхронные взаимодействия
 - **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
@@ -127,7 +127,6 @@ ecommerce-automl-ab-pipeline/
 ├── docs/
 │   ├── diagrams/
 │   │   ├── architecture.drawio
-│   │   ├── er_diagram.drawio
 │   │   └── use_case.drawio
 │   ├── images/
 │   └── presentation/
