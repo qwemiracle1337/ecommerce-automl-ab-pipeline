@@ -8,12 +8,12 @@
 
 ## Содержание
 - [Бизнес-задача и целевые метрики](#бизнес-задача-и-целевые-метрики)
+- [Структура репозитория](#структура-репозитория)
 - [Датасет, EDA, Feature Engineering и сезонный дрифт](#датасет-eda-feature-engineering-и-сезонный-дрифт)
 - [Архитектура системы](#архитектура-системы)
   - [ER-диаграмма хранилищ данных](#er-диаграмма-хранилищ-данных)
   - [Синхронные и асинхронные взаимодействия](#синхронные-и-асинхронные-взаимодействия)
   - [Выбор FastAPI вместо Flask](#выбор-fastapi-вместо-flask)
-  - [Структура репозитория](#структура-репозитория)
 - [Этапы работы пайплайна и реальные результаты](#этапы-работы-пайплайна-и-реальные-результаты)
   - [1. Мониторинг Data Drift и ветвление в Airflow](#1-мониторинг-data-drift-и-ветвление-в-airflow)
   - [2. AutoML с PyCaret, OOF-подбор порога и трекинг в MLflow](#2-automl-с-pycaret-oof-подбор-порога-и-трекинг-в-mlflow)
@@ -42,53 +42,7 @@
   - **Welch's t-test** для сравнения среднего `Incremental Revenue Impact` на сессию между A и B.
   - **Chi-square test** для сравнения категориальных метрик (охват покупателей и общая точность).
 
-## Датасет, EDA, Feature Engineering и сезонный дрифт
-
-Перед автоматизацией в Airflow и FastAPI выполнен полный цикл исследования и экспериментов в Jupyter-ноутбуках:
-- [notebooks/01_eda_and_seasonal_drift.ipynb](notebooks/01_eda_and_seasonal_drift.ipynb) - аудит пропусков и удаление 125 полных дубликатов до сплита (`0` строк пересечения), анализ выбросов (IQR), асимметрии (`skewness 5.5-7.5`) и `zero-inflation` в `PageValues` (`77.6%` нулей, конверсия `3.9%` при `0` vs `56.3%` при `> 0`), матрица корреляций + VIF, конверсия по номинальным категориям (`TrafficType`, `OS`, `VisitorType`) и сезонный PSI/KS-дрифт.
-- [notebooks/02_baseline_and_model_experiments.ipynb](notebooks/02_baseline_and_model_experiments.ipynb) - измерение деградации весеннего бейзлайна в высокий сезон, проверка вклада Feature Engineering, сравнение стратегий борьбы с дисбалансом (`thr=0.50` vs `class_weight="balanced"` vs **OOF CV подбор порога по F1**), PR/ROC-кривые и важность признаков.
-
-Используется открытый датасет [UCI Online Shoppers Purchasing Intention](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset) (`12 330` сырых сессий, после удаления 125 полных дубликатов `12 205`).
-
-**Единый Feature Engineering (`src/features.py`, одинаковый для train и FastAPI serving):**
-- `has_page_values` - бинарный индикатор `PageValues > 0` (главный дискриминантный сигнал, дающий `80.6%` всех покупок).
-- `log_page_values`, `log_product_duration`, `log_admin_duration`, `log_info_duration` - `log1p`-сжатие тяжёлых правых хвостов (`skewness 5.6-7.5`).
-- `total_pages`, `total_duration`, `product_page_share`, `avg_time_per_product_page`, `bounce_to_exit_ratio` - декорреляция мультиколлинеарных метрик (`BounceRates`/`ExitRates`: `r=0.91`, `VIF ~ 6.0`).
-- Номинальные ID (`OperatingSystems`, `Browser`, `Region`, `TrafficType`) и `VisitorType` строго кодируются через `OneHotEncoder(handle_unknown="ignore")`, а не масштабируются как числа.
-
-**Честные сезонные сплиты без утечки (`Month` исключён из фич, пересечение `drift_train` и `ab_holdout` = `0` строк):**
-
-| Сплит | Период | Строк | Доля покупок | Назначение |
-|---|---|---:|---:|---|
-| `reference_train.csv` | Весна (`Feb, Mar, May`, 80%) | 4 272 | 10.49% | Обучение базовой Model A (`Production v1`, `thr=0.50`) |
-| `batch_no_drift.csv` | Весна (`Feb, Mar, May`, 20%) | 1 069 | 10.48% | Контрольный батч без дрифта (`max_psi = 0.0147 <= 0.20`) |
-| `batch_drift_train.csv` | Высокий сезон (`Sep-Dec`, 40%) | 2 266 | 20.79% | Сезонный дрифт (`max_psi = 1.7142 > 0.20`), запуск PyCaret AutoML |
-| `ab_holdout.csv` | Высокий сезон (`Sep-Dec`, 60%) | 3 400 | 20.76% | Полностью отложенный трафик для живого A/B-теста |
-
-![Помесячная динамика конверсии, глубины просмотра и PageValues](docs/images/eda_seasonal_dynamics.png)
-
-## Архитектура системы
-
-Стек поднимается одной командой через `docker compose up -d --build` из 4 изолированных контейнеров (PostgreSQL 16, MLflow, FastAPI A/B Router, Airflow `LocalExecutor` на Python 3.11). Ниже приведена контейнерная диаграмма в нотации **C4 (Level 2)** (исходник: [architecture.drawio](docs/diagrams/architecture.drawio)):
-
-![C4 Container Diagram: архитектура MLOps-платформы](docs/images/architecture.png)
-
-### ER-диаграмма хранилищ данных
-
-Физическая ER-диаграмма БД A/B-роутера (`PostgreSQL 16`, база `ab_router`, SQLAlchemy Core; в unit-тестах CI используется SQLite) из DBeaver в третьей нормальной форме (**3NF**): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat`:
-
-![ER-диаграмма PostgreSQL ab_router из DBeaver](docs/images/er_diagram.png)
-
-### Синхронные и асинхронные взаимодействия
-- **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
-- **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в PostgreSQL 16 (`ab_router`) и CSV выполняется в фоне.
-- **Обновление моделей (от Airflow к FastAPI) - через Webhook (`POST /webhook/reload`):** Airflow сам уведомляет роутер сразу после регистрации новой версии в `Staging`, без polling-трафика и рестарта сервиса.
-- **Масштабирование в высоконагруженный продакшен:** при росте нагрузки свыше нескольких сотен RPS фоновая запись из `BackgroundTasks` заменяется на продюсер в брокер сообщений (**Kafka / RabbitMQ / NATS**) с отдельным консюмером в ClickHouse/PostgreSQL без изменения контракта `/predict`.
-
-### Выбор FastAPI вместо Flask
-Вместо Flask для A/B-роутера использован **FastAPI** + `Uvicorn`: он полностью реализует все требования к A/B-роутеру (маршрутизация A/B, динамическая смена долей трафика `70/30` / `50/50`, логирование фичей, версии и предсказаний) и дополнительно даёт строгую валидацию входных схем через Pydantic, фоновую запись через `BackgroundTasks` и встроенный Swagger UI (`/docs`).
-
-### Структура репозитория
+## Структура репозитория
 
 ```
 ecommerce-automl-ab-pipeline/
@@ -162,6 +116,52 @@ ecommerce-automl-ab-pipeline/
 ├── pyproject.toml
 └── README.md
 ```
+
+## Датасет, EDA, Feature Engineering и сезонный дрифт
+
+Перед автоматизацией в Airflow и FastAPI выполнен полный цикл исследования и экспериментов в Jupyter-ноутбуках:
+- [notebooks/01_eda_and_seasonal_drift.ipynb](notebooks/01_eda_and_seasonal_drift.ipynb) - аудит пропусков и удаление 125 полных дубликатов до сплита (`0` строк пересечения), анализ выбросов (IQR), асимметрии (`skewness 5.5-7.5`) и `zero-inflation` в `PageValues` (`77.6%` нулей, конверсия `3.9%` при `0` vs `56.3%` при `> 0`), матрица корреляций + VIF, конверсия по номинальным категориям (`TrafficType`, `OS`, `VisitorType`) и сезонный PSI/KS-дрифт.
+- [notebooks/02_baseline_and_model_experiments.ipynb](notebooks/02_baseline_and_model_experiments.ipynb) - измерение деградации весеннего бейзлайна в высокий сезон, проверка вклада Feature Engineering, сравнение стратегий борьбы с дисбалансом (`thr=0.50` vs `class_weight="balanced"` vs **OOF CV подбор порога по F1**), PR/ROC-кривые и важность признаков.
+
+Используется открытый датасет [UCI Online Shoppers Purchasing Intention](https://archive.ics.uci.edu/dataset/468/online+shoppers+purchasing+intention+dataset) (`12 330` сырых сессий, после удаления 125 полных дубликатов `12 205`).
+
+**Единый Feature Engineering (`src/features.py`, одинаковый для train и FastAPI serving):**
+- `has_page_values` - бинарный индикатор `PageValues > 0` (главный дискриминантный сигнал, дающий `80.6%` всех покупок).
+- `log_page_values`, `log_product_duration`, `log_admin_duration`, `log_info_duration` - `log1p`-сжатие тяжёлых правых хвостов (`skewness 5.6-7.5`).
+- `total_pages`, `total_duration`, `product_page_share`, `avg_time_per_product_page`, `bounce_to_exit_ratio` - декорреляция мультиколлинеарных метрик (`BounceRates`/`ExitRates`: `r=0.91`, `VIF ~ 6.0`).
+- Номинальные ID (`OperatingSystems`, `Browser`, `Region`, `TrafficType`) и `VisitorType` строго кодируются через `OneHotEncoder(handle_unknown="ignore")`, а не масштабируются как числа.
+
+**Честные сезонные сплиты без утечки (`Month` исключён из фич, пересечение `drift_train` и `ab_holdout` = `0` строк):**
+
+| Сплит | Период | Строк | Доля покупок | Назначение |
+|---|---|---:|---:|---|
+| `reference_train.csv` | Весна (`Feb, Mar, May`, 80%) | 4 272 | 10.49% | Обучение базовой Model A (`Production v1`, `thr=0.50`) |
+| `batch_no_drift.csv` | Весна (`Feb, Mar, May`, 20%) | 1 069 | 10.48% | Контрольный батч без дрифта (`max_psi = 0.0147 <= 0.20`) |
+| `batch_drift_train.csv` | Высокий сезон (`Sep-Dec`, 40%) | 2 266 | 20.79% | Сезонный дрифт (`max_psi = 1.7142 > 0.20`), запуск PyCaret AutoML |
+| `ab_holdout.csv` | Высокий сезон (`Sep-Dec`, 60%) | 3 400 | 20.76% | Полностью отложенный трафик для живого A/B-теста |
+
+![Помесячная динамика конверсии, глубины просмотра и PageValues](docs/images/eda_seasonal_dynamics.png)
+
+## Архитектура системы
+
+Стек поднимается одной командой через `docker compose up -d --build` из 4 изолированных контейнеров (PostgreSQL 16, MLflow, FastAPI A/B Router, Airflow `LocalExecutor` на Python 3.11). Ниже приведена контейнерная диаграмма в нотации **C4 (Level 2)** (исходник: [architecture.drawio](docs/diagrams/architecture.drawio)):
+
+![C4 Container Diagram: архитектура MLOps-платформы](docs/images/architecture.png)
+
+### ER-диаграмма хранилищ данных
+
+Физическая ER-диаграмма БД A/B-роутера (`PostgreSQL 16`, база `ab_router`, SQLAlchemy Core; в unit-тестах CI используется SQLite) из DBeaver в третьей нормальной форме (**3NF**): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat`:
+
+![ER-диаграмма PostgreSQL ab_router из DBeaver](docs/images/er_diagram.png)
+
+### Синхронные и асинхронные взаимодействия
+- **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
+- **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в PostgreSQL 16 (`ab_router`) и CSV выполняется в фоне.
+- **Обновление моделей (от Airflow к FastAPI) - через Webhook (`POST /webhook/reload`):** Airflow сам уведомляет роутер сразу после регистрации новой версии в `Staging`, без polling-трафика и рестарта сервиса.
+- **Масштабирование в высоконагруженный продакшен:** при росте нагрузки свыше нескольких сотен RPS фоновая запись из `BackgroundTasks` заменяется на продюсер в брокер сообщений (**Kafka / RabbitMQ / NATS**) с отдельным консюмером в ClickHouse/PostgreSQL без изменения контракта `/predict`.
+
+### Выбор FastAPI вместо Flask
+Вместо Flask для A/B-роутера использован **FastAPI** + `Uvicorn`: он полностью реализует все требования к A/B-роутеру (маршрутизация A/B, динамическая смена долей трафика `70/30` / `50/50`, логирование фичей, версии и предсказаний) и дополнительно даёт строгую валидацию входных схем через Pydantic, фоновую запись через `BackgroundTasks` и встроенный Swagger UI (`/docs`).
 
 ## Этапы работы пайплайна и реальные результаты
 
