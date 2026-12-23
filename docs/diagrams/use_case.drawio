@@ -1,0 +1,89 @@
+<mxfile host="Electron" agent="draw.io/29.6.1" version="29.6.1">
+  <diagram name="UseCase" id="uc-diagram-1">
+    <mxGraphModel dx="1281" dy="720" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1180" pageHeight="660" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="leg_box" value="" style="rounded=1;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;" vertex="1" parent="1">
+          <mxGeometry x="30" y="25" width="210" height="190" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_title" value="&lt;b&gt;ЛЕГЕНДА&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=center;verticalAlign=middle;" vertex="1" parent="1">
+          <mxGeometry x="85" y="30" width="100" height="25" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_1" value="Онлайн-инференс / A/B" style="ellipse;whiteSpace=wrap;html=1;fillColor=#86efac;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="50" y="60" width="170" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_2" value="Автоматизация / MLOps" style="ellipse;whiteSpace=wrap;html=1;fillColor=#93c5fd;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="50" y="110" width="170" height="38" as="geometry" />
+        </mxCell>
+        <mxCell id="leg_3" value="Аналитика и управление" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="50" y="160" width="170" height="38" as="geometry" />
+        </mxCell>
+
+        <mxCell id="sys_box" value="&lt;b&gt;E-Commerce AutoML &amp;amp; A/B Platform&lt;/b&gt;" style="rounded=0;whiteSpace=wrap;html=1;verticalAlign=top;fillColor=#f8fafc;strokeColor=#94a3b8;dashed=1;fontSize=13;spacingTop=8;" vertex="1" parent="1">
+          <mxGeometry x="280" y="25" width="860" height="590" as="geometry" />
+        </mxCell>
+
+        <mxCell id="act_site" value="Интернет-магазин&lt;br&gt;(клиент API)" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="120" y="275" width="30" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="act_mlops" value="ML-инженер /&lt;br&gt;Аналитик" style="shape=umlActor;verticalLabelPosition=bottom;verticalAlign=top;html=1;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="120" y="455" width="30" height="60" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc_pred" value="Получить прогноз&lt;br&gt;покупки (/predict)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#86efac;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="330" y="150" width="175" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_fb" value="Передать факт покупки&lt;br&gt;(/feedback)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#86efac;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="330" y="255" width="175" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_drift" value="Проверить Data Drift&lt;br&gt;(Airflow DAG: PSI + KS)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#93c5fd;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="330" y="385" width="185" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_traffic" value="Изменить сплит трафика&lt;br&gt;70/30 -&gt; 50/50 (/traffic)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="330" y="495" width="185" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="uc_route" value="Маршрутизировать&lt;br&gt;A (Prod) / B (Staging)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#86efac;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="65" width="180" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_log" value="Залогировать запрос&lt;br&gt;(BackgroundTasks)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#86efac;strokeColor=#16a34a;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="153" width="180" height="62" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_skip" value="Пропустить обучение&lt;br&gt;(PSI &amp;lt;= 0.20)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="258" width="180" height="60" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_automl" value="Запустить PyCaret AutoML&lt;br&gt;+ OOF подбор порога" style="ellipse;whiteSpace=wrap;html=1;fillColor=#93c5fd;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="355" width="190" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_reg" value="Зарегистрировать v2&lt;br&gt;в MLflow Staging + Webhook" style="ellipse;whiteSpace=wrap;html=1;fillColor=#93c5fd;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="920" y="355" width="195" height="66" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_ab" value="Оценить A/B-тест&lt;br&gt;(t-test, Chi2, Power, SRM)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#ffffff;strokeColor=#475569;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="640" y="495" width="190" height="68" as="geometry" />
+        </mxCell>
+        <mxCell id="uc_promote" value="Перевести v2 в Production&lt;br&gt;(p &amp;lt; alpha_bonf)" style="ellipse;whiteSpace=wrap;html=1;fillColor=#93c5fd;strokeColor=#2563eb;fontSize=11;" vertex="1" parent="1">
+          <mxGeometry x="920" y="495" width="195" height="68" as="geometry" />
+        </mxCell>
+
+        <mxCell id="ae1" style="endArrow=open;endFill=0;endSize=10;html=1;rounded=0;" edge="1" parent="1" source="act_site" target="uc_pred"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ae2" style="endArrow=open;endFill=0;endSize=10;html=1;rounded=0;" edge="1" parent="1" source="act_site" target="uc_fb"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ae3" style="endArrow=open;endFill=0;endSize=10;html=1;rounded=0;" edge="1" parent="1" source="act_mlops" target="uc_drift"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ae4" style="endArrow=open;endFill=0;endSize=10;html=1;rounded=0;" edge="1" parent="1" source="act_mlops" target="uc_traffic"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ae5" style="endArrow=open;endFill=0;endSize=10;html=1;rounded=0;" edge="1" parent="1" source="act_mlops" target="uc_ab">
+          <mxGeometry relative="1" as="geometry">
+            <Array as="points"><mxPoint x="250" y="585" /><mxPoint x="580" y="585" /></Array>
+          </mxGeometry>
+        </mxCell>
+
+        <mxCell id="ie1" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="uc_pred" target="uc_route"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ie2" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="uc_pred" target="uc_log"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ee1" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="uc_skip" target="uc_drift"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ee2" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt; (PSI&gt;0.2)" style="endArrow=open;endSize=10;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="uc_automl" target="uc_drift"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ie3" value="&amp;lt;&amp;lt;include&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="uc_automl" target="uc_reg"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="ee3" value="&amp;lt;&amp;lt;extend&amp;gt;&amp;gt;" style="endArrow=open;endSize=10;dashed=1;html=1;rounded=0;fontSize=10;" edge="1" parent="1" source="uc_promote" target="uc_ab"><mxGeometry relative="1" as="geometry" /></mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

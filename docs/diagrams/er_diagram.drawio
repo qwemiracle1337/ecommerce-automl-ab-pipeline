@@ -1,0 +1,85 @@
+<mxfile host="Electron" agent="draw.io/29.6.1" version="29.6.1">
+  <diagram name="ER_Diagram" id="er-diagram-1">
+    <mxGraphModel dx="1350" dy="700" grid="1" gridSize="10" guides="1" tooltips="1" connect="1" arrows="1" fold="1" page="1" pageScale="1" pageWidth="1220" pageHeight="560" math="0" shadow="0">
+      <root>
+        <mxCell id="0" />
+        <mxCell id="1" parent="0" />
+
+        <mxCell id="er_title" value="&lt;b&gt;ER-диаграмма хранилищ данных: ab_logs.db (FastAPI A/B Router) и mlflow.db (MLflow Registry)&lt;/b&gt;" style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=15;fontColor=#0f172a;" vertex="1" parent="1">
+          <mxGeometry x="30" y="15" width="860" height="30" as="geometry" />
+        </mxCell>
+
+        <!-- Table 1: ab_predictions -->
+        <mxCell id="t_ab" value="&lt;b&gt;ab_predictions&lt;/b&gt; (logs/ab_logs.db)" style="swimlane;html=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#ffedd5;strokeColor=#ea580c;fontColor=#7c2d12;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="30" y="65" width="320" height="410" as="geometry" />
+        </mxCell>
+        <mxCell id="t_ab_1" value="&lt;b&gt;PK&lt;/b&gt;  request_id : TEXT" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="30" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_2" value="timestamp_utc : TEXT NOT NULL" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="57" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_3" value="user_id : TEXT NOT NULL" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="84" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_4" value="model_variant : TEXT ('A' | 'B')" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="111" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_5" value="model_stage : TEXT ('Production' | 'Staging')" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="138" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_6" value="&lt;b&gt;FK*&lt;/b&gt; model_version : TEXT (ref MLflow)" style="text;html=1;strokeColor=#fed7aa;fillColor=#fff7ed;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="165" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_7" value="decision_threshold : REAL (0.50 | 0.29)" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="192" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_8" value="prediction : INTEGER (0 | 1)" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="219" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_9" value="probability : REAL [0..1]" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="246" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_10" value="offer_shown : INTEGER (0 | 1)" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="273" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_11" value="latency_ms : REAL" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="300" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_12" value="actual_revenue : INTEGER NULL (/feedback)" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="327" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_13" value="net_profit_usd : REAL NULL (+5.25 | -1.50 | 0)" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="354" width="320" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_ab_14" value="input_features : TEXT (JSON 16 фич)" style="text;html=1;strokeColor=#fed7aa;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_ab"><mxGeometry y="381" width="320" height="29" as="geometry" /></mxCell>
+
+        <!-- Table 2: model_versions -->
+        <mxCell id="t_mv" value="&lt;b&gt;model_versions&lt;/b&gt; (mlflow.db)" style="swimlane;html=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#dcfce7;strokeColor=#16a34a;fontColor=#14532d;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="490" y="65" width="290" height="220" as="geometry" />
+        </mxCell>
+        <mxCell id="t_mv_1" value="&lt;b&gt;PK,FK&lt;/b&gt; name : VARCHAR (registered_models)" style="text;html=1;strokeColor=#bbf7d0;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="30" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_mv_2" value="&lt;b&gt;PK&lt;/b&gt; version : INTEGER (1, 2)" style="text;html=1;strokeColor=#bbf7d0;fillColor=#f0fdf4;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="57" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_mv_3" value="current_stage : VARCHAR (Prod/Stag/Arch)" style="text;html=1;strokeColor=#bbf7d0;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="84" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_mv_4" value="&lt;b&gt;FK&lt;/b&gt; run_id : VARCHAR (runs.run_uuid)" style="text;html=1;strokeColor=#bbf7d0;fillColor=#f0fdf4;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="111" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_mv_5" value="source : VARCHAR (artifact URI)" style="text;html=1;strokeColor=#bbf7d0;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="138" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_mv_6" value="description : VARCHAR" style="text;html=1;strokeColor=#bbf7d0;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="165" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_mv_7" value="creation_time : BIGINT" style="text;html=1;strokeColor=#bbf7d0;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_mv"><mxGeometry y="192" width="290" height="28" as="geometry" /></mxCell>
+
+        <!-- Table 3: model_version_tags -->
+        <mxCell id="t_tag" value="&lt;b&gt;model_version_tags&lt;/b&gt; (mlflow.db)" style="swimlane;html=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#dbeafe;strokeColor=#2563eb;fontColor=#1e3a8a;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="490" y="335" width="290" height="140" as="geometry" />
+        </mxCell>
+        <mxCell id="t_tag_1" value="&lt;b&gt;PK,FK&lt;/b&gt; name : VARCHAR" style="text;html=1;strokeColor=#bfdbfe;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_tag"><mxGeometry y="30" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_tag_2" value="&lt;b&gt;PK,FK&lt;/b&gt; version : INTEGER" style="text;html=1;strokeColor=#bfdbfe;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_tag"><mxGeometry y="57" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_tag_3" value="&lt;b&gt;PK&lt;/b&gt; key : VARCHAR ('decision_threshold')" style="text;html=1;strokeColor=#bfdbfe;fillColor=#eff6ff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_tag"><mxGeometry y="84" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_tag_4" value="value : VARCHAR ('0.5000' | '0.2900')" style="text;html=1;strokeColor=#bfdbfe;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_tag"><mxGeometry y="111" width="290" height="29" as="geometry" /></mxCell>
+
+        <!-- Table 4: runs -->
+        <mxCell id="t_run" value="&lt;b&gt;runs&lt;/b&gt; (mlflow.db)" style="swimlane;html=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f1f5f9;strokeColor=#475569;fontColor=#0f172a;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="890" y="65" width="290" height="192" as="geometry" />
+        </mxCell>
+        <mxCell id="t_run_1" value="&lt;b&gt;PK&lt;/b&gt; run_uuid : VARCHAR" style="text;html=1;strokeColor=#cbd5e1;fillColor=#f8fafc;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_run"><mxGeometry y="30" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_run_2" value="experiment_id : INTEGER" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_run"><mxGeometry y="57" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_run_3" value="name : VARCHAR (PyCaret / Baseline)" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_run"><mxGeometry y="84" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_run_4" value="status : VARCHAR ('FINISHED')" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_run"><mxGeometry y="111" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_run_5" value="artifact_uri : VARCHAR" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_run"><mxGeometry y="138" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_run_6" value="start_time / end_time : BIGINT" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_run"><mxGeometry y="165" width="290" height="27" as="geometry" /></mxCell>
+
+        <!-- Table 5: metrics & params -->
+        <mxCell id="t_met" value="&lt;b&gt;metrics &amp;amp; params&lt;/b&gt; (mlflow.db)" style="swimlane;html=1;fontStyle=0;childLayout=stackLayout;horizontal=1;startSize=30;horizontalStack=0;resizeParent=1;resizeParentMax=0;resizeLast=0;collapsible=0;marginBottom=0;fillColor=#f1f5f9;strokeColor=#475569;fontColor=#0f172a;strokeWidth=2;" vertex="1" parent="1">
+          <mxGeometry x="890" y="310" width="290" height="165" as="geometry" />
+        </mxCell>
+        <mxCell id="t_met_1" value="&lt;b&gt;PK,FK&lt;/b&gt; run_uuid : VARCHAR" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_met"><mxGeometry y="30" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_met_2" value="&lt;b&gt;PK&lt;/b&gt; key : VARCHAR (cv_f1, oof_f1_tuned...)" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_met"><mxGeometry y="57" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_met_3" value="value : FLOAT / VARCHAR" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_met"><mxGeometry y="84" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_met_4" value="step : BIGINT" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_met"><mxGeometry y="111" width="290" height="27" as="geometry" /></mxCell>
+        <mxCell id="t_met_5" value="timestamp : BIGINT" style="text;html=1;strokeColor=#cbd5e1;fillColor=#ffffff;align=left;verticalAlign=middle;spacingLeft=10;fontSize=11;" vertex="1" parent="t_met"><mxGeometry y="138" width="290" height="27" as="geometry" /></mxCell>
+
+        <!-- Clean gutter-routed ER connectors -->
+        <mxCell id="r1" value="N : 1&lt;br&gt;(MLflow API)" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;dashed=1;endArrow=ERone;startArrow=ERmany;strokeColor=#ea580c;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="t_ab_6" target="t_mv_2"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="r2" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#2563eb;fontSize=10;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="t_mv" target="t_tag"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="r3" value="N : 1" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=ERone;startArrow=ERmany;strokeColor=#16a34a;fontSize=10;exitX=1;exitY=0.5;entryX=0;entryY=0.5;" edge="1" parent="1" source="t_mv_4" target="t_run_1"><mxGeometry relative="1" as="geometry" /></mxCell>
+        <mxCell id="r4" value="1 : N" style="edgeStyle=orthogonalEdgeStyle;rounded=0;html=1;endArrow=ERmany;startArrow=ERone;strokeColor=#475569;fontSize=10;exitX=0.5;exitY=1;entryX=0.5;entryY=0;" edge="1" parent="1" source="t_run" target="t_met"><mxGeometry relative="1" as="geometry" /></mxCell>
+
+        <mxCell id="er_note" value="* ab_logs.db и mlflow.db работают в разных контейнерах (ab-router и mlflow), поэтому связь model_version поддерживается на уровне MLflow REST API." style="text;html=1;strokeColor=none;fillColor=none;align=left;verticalAlign=middle;fontSize=11;fontColor=#64748b;" vertex="1" parent="1">
+          <mxGeometry x="30" y="500" width="960" height="25" as="geometry" />
+        </mxCell>
+      </root>
+    </mxGraphModel>
+  </diagram>
+</mxfile>

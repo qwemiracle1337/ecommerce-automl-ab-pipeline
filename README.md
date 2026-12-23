@@ -2,7 +2,7 @@
 
 # E-Commerce Purchase Prediction: AutoML Retraining & A/B Testing Pipeline
 
-Полный production-ориентированный MLOps-пайплайн для прогнозирования покупки в интернет-магазине: глубокий EDA и Feature Engineering, мониторинг сезонного дрифта данных в **Apache Airflow**, автоматический выбор лучшей модели через **PyCaret AutoML** с out-of-fold подбором порога, версионирование и управление стадиями в **MLflow Model Registry** (`Staging` -> `Production`), онлайн A/B-маршрутизация на **FastAPI** и статистическая оценка инкрементального бизнес-эффекта.
+Полный production-ориентированный MLOps-пайплайн для прогнозирования покупки в интернет-магазине: EDA и Feature Engineering, мониторинг сезонного дрифта данных в **Apache Airflow**, автоматический выбор лучшей модели через **PyCaret AutoML** с out-of-fold подбором порога, версионирование и управление стадиями в **MLflow Model Registry** (`Staging` -> `Production`), онлайн A/B-маршрутизация на **FastAPI** и статистическая оценка инкрементального бизнес-эффекта.
 
 **Презентация проекта:** [PDF](docs/presentation/ab_pipeline_presentation.pdf) | [PPTX](docs/presentation/ab_pipeline_presentation.pptx)
 
@@ -10,6 +10,8 @@
 - [Бизнес-задача и целевые метрики](#бизнес-задача-и-целевые-метрики)
 - [Датасет, EDA, Feature Engineering и сезонный дрифт](#датасет-eda-feature-engineering-и-сезонный-дрифт)
 - [Архитектура системы](#архитектура-системы)
+  - [Use Case диаграмма](#use-case-диаграмма)
+  - [ER-диаграмма хранилищ данных](#er-диаграмма-хранилищ-данных)
   - [Синхронные и асинхронные взаимодействия](#синхронные-и-асинхронные-взаимодействия)
   - [Выбор FastAPI вместо Flask](#выбор-fastapi-вместо-flask)
   - [Структура репозитория](#структура-репозитория)
@@ -68,23 +70,21 @@
 
 ## Архитектура системы
 
-Стек поднимается одной командой через `docker compose up -d --build` из 3 изолированных контейнеров на Python 3.11:
+Стек поднимается одной командой через `docker compose up -d --build` из 3 изолированных контейнеров на Python 3.11 (исходник схемы: [architecture.drawio](docs/diagrams/architecture.drawio)):
 
-```mermaid
-flowchart LR
-    Data["UCI E-Commerce Batches<br/>(zero-overlap splits)"] --> Airflow["Airflow DAG (@daily / manual)<br/>PSI & KS-test Branch"]
-    Airflow -->|"PSI <= 0.20"| Skip["skip_retraining"]
-    Airflow -->|"PSI > 0.20"| PyCaret["PyCaret AutoML + FE<br/>(6 моделей, 5-fold CV + OOF thr)"]
-    PyCaret -->|"log_experiment=True"| MLflow["MLflow Tracking &<br/>Model Registry (:5000)"]
-    PyCaret --> Reg["Register v2 -> Staging<br/>(tag: decision_threshold)"]
-    Reg --> MLflow
-    Reg -->|"HTTP POST Webhook<br/>/webhook/reload"| Router["FastAPI A/B Router (:8000)<br/>Prod v1 (A) vs Staging v2 (B)"]
-    MLflow -->|"HTTP Artifacts + Tags"| Router
-    Router -->|"BackgroundTasks (async)"| Logs["SQLite + logs/ab_predictions.csv"]
-    Logs --> Analysis["A/B Statistical Analysis<br/>F1, PR-AUC, Welch t-test, Chi2"]
-    Analysis -->|"p < 0.05 & Lift > 0"| Promote["Promote v2 -> Production<br/>Archive v1"]
-    Promote --> MLflow
-```
+![Архитектура MLOps-пайплайна](docs/images/architecture.png)
+
+### Use Case диаграмма
+
+Основные сценарии взаимодействия интернет-магазина (API-клиента) и ML-инженера / аналитика с платформой (исходник: [use_case.drawio](docs/diagrams/use_case.drawio)):
+
+![Use Case диаграмма](docs/images/use_case.png)
+
+### ER-диаграмма хранилищ данных
+
+Схема таблиц логирования онлайн-предсказаний (`logs/ab_logs.db`) и реестра моделей/экспериментов (`mlflow.db`, исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
+
+![ER-диаграмма хранилищ данных](docs/images/er_diagram.png)
 
 ### Синхронные и асинхронные взаимодействия
 - **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
@@ -116,6 +116,10 @@ ecommerce-automl-ab-pipeline/
 │   ├── Dockerfile.mlflow
 │   └── Dockerfile.router
 ├── docs/
+│   ├── diagrams/
+│   │   ├── architecture.drawio
+│   │   ├── er_diagram.drawio
+│   │   └── use_case.drawio
 │   ├── images/
 │   └── presentation/
 │       ├── ab_pipeline_presentation.pdf
@@ -173,7 +177,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 | Light Gradient Boosting Machine | 0.8411 | 0.8361 | 0.5121 | 0.6514 | 0.5724 | 0.142 |
 | Extra Trees Classifier | 0.8405 | 0.8545 | 0.5000 | 0.6528 | 0.5658 | 0.184 |
 
-После качественного Feature Engineering (`log1p`, `has_page_values`, OHE номинальных категорий) **регуляризованная Logistic Regression** вышла на 1-е место по CV F1 (`0.5957`), а честный **5-fold out-of-fold подбор порога** (`tune_oof_f1_threshold`) нашёл оптимальный порог **`0.29`**, подняв OOF CV F1 до **`0.6536`** (`OOF Recall = 0.7091`, `OOF Precision = 0.6062`, `OOF PR-AUC = 0.6274`) без подглядывания в отложенный тест.
+После преобразований признаков (`log1p`, `has_page_values`, OHE номинальных категорий) **регуляризованная Logistic Regression** вышла на 1-е место по CV F1 (`0.5957`), а **5-fold out-of-fold подбор порога** (`tune_oof_f1_threshold`) нашёл оптимальный порог **`0.29`**, подняв OOF CV F1 до **`0.6536`** (`OOF Recall = 0.7091`, `OOF Precision = 0.6062`, `OOF PR-AUC = 0.6274`) без подглядывания в отложенный тест.
 
 ![Эксперименты PyCaret и базовой модели в MLflow Tracking UI](docs/images/mlflow_experiments.png)
 
