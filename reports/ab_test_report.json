@@ -1,0 +1,140 @@
+{
+  "timestamp_utc": "2026-12-23T05:45:45.006695+00:00",
+  "alpha": 0.05,
+  "alpha_bonferroni": 0.016667,
+  "unit_economics": {
+    "order_margin_usd": 45.0,
+    "campaign_uplift": 0.15,
+    "contact_cost_usd": 1.5,
+    "incremental_tp_value_usd": 6.75
+  },
+  "variant_a": {
+    "n_sessions": 1881,
+    "model_version": "1",
+    "model_stage": "Production",
+    "decision_threshold": 0.5,
+    "ml_metrics": {
+      "accuracy": 0.8474,
+      "precision": 0.6923,
+      "recall": 0.4476,
+      "f1_score": 0.5437,
+      "roc_auc": 0.7989,
+      "pr_auc": 0.6351,
+      "fpr_type1_error": 0.0507,
+      "fnr_type2_error": 0.5524,
+      "confusion_matrix": {
+        "tn": 1423,
+        "fp": 76,
+        "fn": 211,
+        "tp": 171
+      }
+    },
+    "business_metrics": {
+      "base_purchase_rate": 0.2031,
+      "targeted_sessions": 247,
+      "targeted_conversion_rate": 0.6923,
+      "buyer_capture_rate": 0.4476,
+      "avg_profit_per_session_usd": 0.4167,
+      "profit_std_usd": 1.557,
+      "profit_per_1000_sessions_usd": 416.67,
+      "total_profit_usd": 783.75
+    },
+    "engagement_metrics": {
+      "avg_targeted_page_values": 43.59,
+      "avg_targeted_product_pages": 27.91,
+      "latency_p50_ms": 10.886,
+      "latency_p95_ms": 15.831
+    }
+  },
+  "variant_b": {
+    "n_sessions": 1519,
+    "model_version": "2",
+    "model_stage": "Staging",
+    "decision_threshold": 0.29,
+    "ml_metrics": {
+      "accuracy": 0.8519,
+      "precision": 0.6341,
+      "recall": 0.7222,
+      "f1_score": 0.6753,
+      "roc_auc": 0.8539,
+      "pr_auc": 0.6879,
+      "fpr_type1_error": 0.113,
+      "fnr_type2_error": 0.2778,
+      "confusion_matrix": {
+        "tn": 1060,
+        "fp": 135,
+        "fn": 90,
+        "tp": 234
+      }
+    },
+    "business_metrics": {
+      "base_purchase_rate": 0.2133,
+      "targeted_sessions": 369,
+      "targeted_conversion_rate": 0.6341,
+      "buyer_capture_rate": 0.7222,
+      "avg_profit_per_session_usd": 0.6754,
+      "profit_std_usd": 1.9981,
+      "profit_per_1000_sessions_usd": 675.44,
+      "total_profit_usd": 1026.0
+    },
+    "engagement_metrics": {
+      "avg_targeted_page_values": 29.84,
+      "avg_targeted_product_pages": 63.17,
+      "latency_p50_ms": 10.899,
+      "latency_p95_ms": 16.241
+    }
+  },
+  "deltas_b_vs_a": {
+    "accuracy_diff": 0.0045,
+    "recall_diff": 0.2746,
+    "f1_diff": 0.1316,
+    "roc_auc_diff": 0.055,
+    "pr_auc_diff": 0.0528,
+    "profit_per_1000_diff_usd": 258.77,
+    "profit_per_1000_ci95_usd": [
+      136.11,
+      381.45
+    ],
+    "profit_lift_pct": 62.08
+  },
+  "statistical_tests": {
+    "error_control": {
+      "type1_error_alpha": 0.05,
+      "bonferroni_alpha_3_tests": 0.016667,
+      "observed_power_1_minus_beta": 0.9852,
+      "observed_type2_error_beta": 0.0148,
+      "min_sample_size_per_group_80pct_power": 753,
+      "sample_size_sufficient": true
+    },
+    "srm_check_phase2_50_50": {
+      "count_a": 1390,
+      "count_b": 1330,
+      "chi2_statistic": 1.3235,
+      "p_value": 0.25,
+      "srm_ok": true
+    },
+    "welch_ttest_revenue_impact": {
+      "t_statistic": 4.1347,
+      "p_value": 3.657592547068195e-05,
+      "significant": true,
+      "significant_bonferroni": true
+    },
+    "chi_square_buyer_capture": {
+      "chi2_statistic": 52.9242,
+      "p_value": 3.466703811508782e-13,
+      "significant": true,
+      "significant_bonferroni": true
+    },
+    "chi_square_accuracy": {
+      "chi2_statistic": 0.0979,
+      "p_value": 0.7543983495538633,
+      "significant": false,
+      "significant_bonferroni": false
+    }
+  },
+  "decision": {
+    "promote_b_to_production": true,
+    "reason": "Model B significantly outperforms Model A on F1, PR-AUC, Buyer Capture, and Incremental Revenue Impact after Bonferroni correction (p < 0.0167, power=98.5%). Approved for Production promotion.",
+    "promoted_in_mlflow": true
+  }
+}

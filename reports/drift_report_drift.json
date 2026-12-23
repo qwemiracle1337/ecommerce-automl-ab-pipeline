@@ -1,0 +1,128 @@
+{
+  "timestamp_utc": "2026-12-23T00:00:06.366223+00:00",
+  "reference_rows": 4272,
+  "current_rows": 2266,
+  "psi_threshold": 0.2,
+  "ks_alpha": 0.05,
+  "max_psi": 1.7142,
+  "mean_psi": 0.2238,
+  "drift_detected": true,
+  "drifted_features_psi": [
+    "SpecialDay"
+  ],
+  "drifted_features_ks": [
+    "Administrative",
+    "Administrative_Duration",
+    "Informational",
+    "ProductRelated",
+    "ProductRelated_Duration",
+    "BounceRates",
+    "ExitRates",
+    "PageValues",
+    "SpecialDay"
+  ],
+  "features": {
+    "Administrative": {
+      "psi": 0.0619,
+      "ks_stat": 0.104,
+      "ks_pvalue": 2.1239638767624632e-14,
+      "ref_mean": 1.9272,
+      "cur_mean": 2.7555,
+      "mean_shift_pct": 42.98,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "Administrative_Duration": {
+      "psi": 0.0558,
+      "ks_stat": 0.1179,
+      "ks_pvalue": 2.1441007910813777e-18,
+      "ref_mean": 68.687,
+      "cur_mean": 98.1094,
+      "mean_shift_pct": 42.84,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "Informational": {
+      "psi": 0.0156,
+      "ks_stat": 0.0409,
+      "ks_pvalue": 0.01363535678178825,
+      "ref_mean": 0.4223,
+      "cur_mean": 0.568,
+      "mean_shift_pct": 34.5,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "Informational_Duration": {
+      "psi": 0.0055,
+      "ks_stat": 0.035,
+      "ks_pvalue": 0.05205995170894563,
+      "ref_mean": 27.9908,
+      "cur_mean": 37.5184,
+      "mean_shift_pct": 34.04,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "ProductRelated": {
+      "psi": 0.1323,
+      "ks_stat": 0.1454,
+      "ks_pvalue": 9.51056955525027e-28,
+      "ref_mean": 24.0468,
+      "cur_mean": 40.0344,
+      "mean_shift_pct": 66.49,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "ProductRelated_Duration": {
+      "psi": 0.1182,
+      "ks_stat": 0.1383,
+      "ks_pvalue": 3.8121263807466102e-25,
+      "ref_mean": 919.1665,
+      "cur_mean": 1536.2637,
+      "mean_shift_pct": 67.14,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "BounceRates": {
+      "psi": 0.0553,
+      "ks_stat": 0.0641,
+      "ks_pvalue": 9.927744068898951e-06,
+      "ref_mean": 0.022,
+      "cur_mean": 0.0168,
+      "mean_shift_pct": -23.96,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "ExitRates": {
+      "psi": 0.0673,
+      "ks_stat": 0.1117,
+      "ks_pvalue": 1.4793223980689998e-16,
+      "ref_mean": 0.0452,
+      "cur_mean": 0.0361,
+      "mean_shift_pct": -20.16,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "PageValues": {
+      "psi": 0.0123,
+      "ks_stat": 0.061,
+      "ks_pvalue": 3.042565787728682e-05,
+      "ref_mean": 4.7852,
+      "cur_mean": 7.1629,
+      "mean_shift_pct": 49.69,
+      "psi_drift_detected": false,
+      "ks_drift_detected": true
+    },
+    "SpecialDay": {
+      "psi": 1.7142,
+      "ks_stat": 0.2327,
+      "ks_pvalue": 8.660225736994688e-71,
+      "ref_mean": 0.1398,
+      "cur_mean": 0.0,
+      "mean_shift_pct": -100.0,
+      "psi_drift_detected": true,
+      "ks_drift_detected": true
+    }
+  },
+  "reference_file": "/opt/project/data/processed/reference_train.csv",
+  "current_file": "/opt/project/data/processed/batch_drift_train.csv"
+}
