@@ -1,0 +1,116 @@
+{
+  "timestamp_utc": "2026-12-22T14:33:06.658436+00:00",
+  "reference_rows": 4272,
+  "current_rows": 1069,
+  "psi_threshold": 0.2,
+  "ks_alpha": 0.05,
+  "max_psi": 0.0147,
+  "mean_psi": 0.0046,
+  "drift_detected": false,
+  "drifted_features_psi": [],
+  "drifted_features_ks": [],
+  "features": {
+    "Administrative": {
+      "psi": 0.0008,
+      "ks_stat": 0.012,
+      "ks_pvalue": 0.9995581895766444,
+      "ref_mean": 1.9272,
+      "cur_mean": 1.9429,
+      "mean_shift_pct": 0.82,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "Administrative_Duration": {
+      "psi": 0.0021,
+      "ks_stat": 0.0244,
+      "ks_pvalue": 0.6767320891504677,
+      "ref_mean": 68.687,
+      "cur_mean": 74.1023,
+      "mean_shift_pct": 7.88,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "Informational": {
+      "psi": 0.0001,
+      "ks_stat": 0.0057,
+      "ks_pvalue": 1.0,
+      "ref_mean": 0.4223,
+      "cur_mean": 0.4116,
+      "mean_shift_pct": -2.53,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "Informational_Duration": {
+      "psi": 0.0019,
+      "ks_stat": 0.0163,
+      "ks_pvalue": 0.9740729242970122,
+      "ref_mean": 27.9908,
+      "cur_mean": 28.7505,
+      "mean_shift_pct": 2.71,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "ProductRelated": {
+      "psi": 0.0147,
+      "ks_stat": 0.0243,
+      "ks_pvalue": 0.681089452247609,
+      "ref_mean": 24.0468,
+      "cur_mean": 24.4032,
+      "mean_shift_pct": 1.48,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "ProductRelated_Duration": {
+      "psi": 0.006,
+      "ks_stat": 0.0253,
+      "ks_pvalue": 0.633185471956162,
+      "ref_mean": 919.1665,
+      "cur_mean": 946.7721,
+      "mean_shift_pct": 3.0,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "BounceRates": {
+      "psi": 0.0073,
+      "ks_stat": 0.028,
+      "ks_pvalue": 0.5021007016911987,
+      "ref_mean": 0.022,
+      "cur_mean": 0.022,
+      "mean_shift_pct": 0.07,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "ExitRates": {
+      "psi": 0.0115,
+      "ks_stat": 0.0299,
+      "ks_pvalue": 0.4182670576984199,
+      "ref_mean": 0.0452,
+      "cur_mean": 0.0442,
+      "mean_shift_pct": -2.14,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "PageValues": {
+      "psi": 0.0002,
+      "ks_stat": 0.0127,
+      "ks_pvalue": 0.9987801348759737,
+      "ref_mean": 4.7852,
+      "cur_mean": 5.1867,
+      "mean_shift_pct": 8.39,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    },
+    "SpecialDay": {
+      "psi": 0.0016,
+      "ks_stat": 0.012,
+      "ks_pvalue": 0.9995380296302986,
+      "ref_mean": 0.1398,
+      "cur_mean": 0.1482,
+      "mean_shift_pct": 6.0,
+      "psi_drift_detected": false,
+      "ks_drift_detected": false
+    }
+  },
+  "reference_file": "/opt/project/data/processed/reference_train.csv",
+  "current_file": "/opt/project/data/processed/batch_no_drift.csv"
+}

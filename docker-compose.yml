@@ -1,0 +1,82 @@
+services:
+  mlflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.mlflow
+    container_name: ecommerce-mlflow
+    ports:
+      - "5000:5000"
+    volumes:
+      - mlflow_data:/mlflow
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:5000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  ab-router:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.router
+    container_name: ecommerce-ab-router
+    ports:
+      - "8000:8000"
+    environment:
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - MLFLOW_EXPERIMENT_NAME=${MLFLOW_EXPERIMENT_NAME:-ecommerce-purchase-automl}
+      - MLFLOW_REGISTERED_MODEL_NAME=${MLFLOW_REGISTERED_MODEL_NAME:-ecommerce-purchase-model}
+      - TRAFFIC_B_PERCENT=${TRAFFIC_B_PERCENT:-30}
+      - ROUTING_MODE=${ROUTING_MODE:-deterministic}
+      - ORDER_MARGIN_USD=${ORDER_MARGIN_USD:-45.0}
+      - CAMPAIGN_UPLIFT=${CAMPAIGN_UPLIFT:-0.15}
+      - CONTACT_COST_USD=${CONTACT_COST_USD:-1.50}
+    volumes:
+      - ./:/opt/project
+    depends_on:
+      mlflow:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8000/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  airflow:
+    build:
+      context: .
+      dockerfile: docker/Dockerfile.airflow
+    container_name: ecommerce-airflow
+    ports:
+      - "8080:8080"
+    environment:
+      - AIRFLOW__CORE__EXECUTOR=SequentialExecutor
+      - AIRFLOW__CORE__LOAD_EXAMPLES=False
+      - AIRFLOW__CORE__DAGS_FOLDER=/opt/project/dags
+      - AIRFLOW__DATABASE__SQL_ALCHEMY_CONN=sqlite:////opt/airflow/airflow.db
+      - AIRFLOW__WEBSERVER__SECRET_KEY=ecommerce-automl-ab-secret-key
+      - AIRFLOW__API__AUTH_BACKENDS=airflow.api.auth.backend.basic_auth
+      - PROJECT_DIR=/opt/project
+      - ML_PYTHON=/opt/ml_venv/bin/python
+      - MLFLOW_TRACKING_URI=http://mlflow:5000
+      - ROUTER_URL=http://ab-router:8000
+      - PSI_THRESHOLD=${PSI_THRESHOLD:-0.20}
+      - DRIFT_BATCH_MODE=${DRIFT_BATCH_MODE:-drift}
+    volumes:
+      - ./:/opt/project
+      - airflow_db:/opt/airflow
+    depends_on:
+      mlflow:
+        condition: service_healthy
+      ab-router:
+        condition: service_healthy
+    command: >
+      bash -c "
+        airflow db migrate &&
+        airflow users create --username admin --password admin --firstname Admin --lastname User --role Admin --email admin@example.com || true;
+        airflow scheduler &
+        exec airflow webserver --port 8080
+      "
+
+volumes:
+  mlflow_data:
+  airflow_db:

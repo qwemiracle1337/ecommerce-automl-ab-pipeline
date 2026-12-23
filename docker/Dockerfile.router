@@ -1,0 +1,27 @@
+FROM python:3.11-slim
+
+WORKDIR /opt/project
+
+RUN apt-get update && apt-get install -y --no-install-recommends libgomp1 curl \
+    && rm -rf /var/lib/apt/lists/* \
+    && pip install --no-cache-dir --default-timeout=120 --retries=10 uv \
+    && UV_HTTP_TIMEOUT=120 uv pip install --system --no-cache \
+        mlflow==2.16.2 \
+        scikit-learn==1.4.2 \
+        lightgbm==4.5.0 \
+        scipy==1.11.4 \
+        "pandas<2.2" \
+        "numpy<1.27" \
+        matplotlib==3.7.5 \
+        fastapi==0.115.0 \
+        "uvicorn[standard]==0.30.6" \
+        python-dotenv==1.0.1 \
+        httpx==0.27.2 \
+        pytest==8.3.3
+
+ENV PYTHONUNBUFFERED=1 \
+    PYTHONPATH=/opt/project
+
+EXPOSE 8000
+
+CMD ["uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", "8000"]

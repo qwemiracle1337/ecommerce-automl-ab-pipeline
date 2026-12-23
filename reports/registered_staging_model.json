@@ -1,0 +1,19 @@
+{
+  "model_name": "ecommerce-purchase-model",
+  "version": "3",
+  "stage": "Staging",
+  "decision_threshold": 0.29,
+  "best_model_name": "Logistic Regression",
+  "run_id": "0650bae4cc394e47a163551f579605fe",
+  "cv_metrics": {
+    "cv_accuracy": 0.8462,
+    "cv_auc": 0.8411,
+    "cv_recall": 0.5455,
+    "cv_precision": 0.6587,
+    "cv_f1": 0.5957,
+    "oof_f1_tuned": 0.6536,
+    "oof_precision_tuned": 0.6062,
+    "oof_recall_tuned": 0.7091,
+    "oof_pr_auc": 0.6274
+  }
+}
