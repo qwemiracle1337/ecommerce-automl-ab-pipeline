@@ -136,7 +136,8 @@ ecommerce-automl-ab-pipeline/
 ├── models/
 ├── notebooks/
 │   ├── 01_eda_and_seasonal_drift.ipynb
-│   └── 02_baseline_and_model_experiments.ipynb
+│   ├── 02_baseline_and_model_experiments.ipynb
+│   └── 03_ab_test_analysis.ipynb
 ├── reports/
 ├── src/
 │   ├── __init__.py
@@ -239,7 +240,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 - **Chi-square test (Buyer Capture / Recall):** `chi2 = 52.9242`, **`p = 3.47e-13`** (`< 0.0167`, значимо после поправки Бонферрони).
 - **Chi-square test (общая Accuracy):** `chi2 = 0.0979`, `p = 0.7544` - подтверждает, почему при дисбалансе классов `Accuracy` не отражает реальный прирост качества и прибыли.
 
-**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Пакет [src/ab_testing/](src/ab_testing/runner.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook.
+**Итоговое решение:** Model B (`v2`) статистически значимо превосходит Model A по F1 (`0.5437 -> 0.6753`), PR-AUC (`0.6351 -> 0.6879`), охвату покупателей (`44.8% -> 72.2%`, `p = 3.47e-13`) и инкрементальной прибыли (`+62.08%`, `p = 3.66e-05`). Пакет [src/ab_testing/](src/ab_testing/runner.py) автоматически перевёл **v2** из **`Staging` -> `Production`** (архивировав **v1**) и обновил роутер через webhook. Дополнительный разбор динамики трафика, сегментов (`VisitorType`, `Weekend`, `PageValues`), bootstrap 95% ДИ и чувствительности юнит-экономики вынесен в [notebooks/03_ab_test_analysis.ipynb](notebooks/03_ab_test_analysis.ipynb).
 
 ![Сравнение ML-метрик и ROC-кривых в A/B-тесте](docs/images/ab_metrics_comparison.png)
 
