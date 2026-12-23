@@ -2,12 +2,15 @@ services:
   postgres:
     image: postgres:16-alpine
     container_name: ecommerce-airflow-postgres
+    ports:
+      - "5432:5432"
     environment:
       - POSTGRES_USER=${AIRFLOW_DB_USER:-airflow}
       - POSTGRES_PASSWORD=${AIRFLOW_DB_PASSWORD:-airflow}
       - POSTGRES_DB=${AIRFLOW_DB_NAME:-airflow}
     volumes:
       - postgres_data:/var/lib/postgresql/data
+      - ./docker/init_postgres.sql:/docker-entrypoint-initdb.d/init_postgres.sql:ro
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${AIRFLOW_DB_USER:-airflow} -d ${AIRFLOW_DB_NAME:-airflow}"]
       interval: 5s
@@ -37,6 +40,7 @@ services:
     ports:
       - "8000:8000"
     environment:
+      - DATABASE_URL=postgresql+psycopg2://${AIRFLOW_DB_USER:-airflow}:${AIRFLOW_DB_PASSWORD:-airflow}@postgres:5432/${AB_ROUTER_DB_NAME:-ab_router}
       - MLFLOW_TRACKING_URI=http://mlflow:5000
       - MLFLOW_EXPERIMENT_NAME=${MLFLOW_EXPERIMENT_NAME:-ecommerce-purchase-automl}
       - MLFLOW_REGISTERED_MODEL_NAME=${MLFLOW_REGISTERED_MODEL_NAME:-ecommerce-purchase-model}
@@ -48,6 +52,8 @@ services:
     volumes:
       - ./:/opt/project
     depends_on:
+      postgres:
+        condition: service_healthy
       mlflow:
         condition: service_healthy
     healthcheck:

@@ -82,13 +82,13 @@
 
 ### ER-диаграмма хранилищ данных
 
-Логическая и физическая схема БД A/B-роутера `logs/ab_logs.db` в третьей нормальной форме (**3NF**, `PRAGMA foreign_keys = ON`): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat` (исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
+Логическая и физическая схема БД A/B-роутера (`PostgreSQL 16`, база `ab_router`, SQLAlchemy Core; в unit-тестах CI используется SQLite) в третьей нормальной форме (**3NF**): 5 доменных таблиц (`users`, `user_sessions`, `model_deployments`, `predictions`, `purchase_feedback`) с одиночными первичными ключами и представлением `v_ab_predictions_flat` (исходник: [er_diagram.drawio](docs/diagrams/er_diagram.drawio)):
 
 ![ER-диаграмма хранилищ данных](docs/images/er_diagram.png)
 
 ### Синхронные и асинхронные взаимодействия
 - **Инференс (`POST /predict`) - синхронный:** сайт ждёт ответ в пределах 10-16 мс во время активной сессии пользователя, чтобы сразу решить, запускать коммуникацию или нет.
-- **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в SQLite и CSV выполняется в фоне.
+- **Логирование A/B-событий - неблокирующее фоновое (`FastAPI BackgroundTasks`):** ответ клиенту возвращается сразу, а запись версии модели, порога, входных фичей, предсказания и latency в PostgreSQL 16 (`ab_router`) и CSV выполняется в фоне.
 - **Обновление моделей (`Airflow -> FastAPI`) - через Webhook (`POST /webhook/reload`):** Airflow сам уведомляет роутер сразу после регистрации новой версии в `Staging`, без polling-трафика и рестарта сервиса.
 - **Масштабирование в высоконагруженный продакшен:** при росте нагрузки свыше нескольких сотен RPS фоновая запись из `BackgroundTasks` заменяется на продюсер в брокер сообщений (**Kafka / RabbitMQ / NATS**) с отдельным консюмером в ClickHouse/PostgreSQL без изменения контракта `/predict`.
 
@@ -122,7 +122,8 @@ ecommerce-automl-ab-pipeline/
 ├── docker/
 │   ├── Dockerfile.airflow
 │   ├── Dockerfile.mlflow
-│   └── Dockerfile.router
+│   ├── Dockerfile.router
+│   └── init_postgres.sql
 ├── docs/
 │   ├── diagrams/
 │   │   ├── architecture.drawio
@@ -179,6 +180,8 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 - **Сценарий 1 (`run_1_no_drift`, весенний контрольный батч):** `max_psi = 0.0147 <= 0.20`, все KS `p-value >= 0.41`. DAG переходит в `skip_retraining`, переобучение корректно пропускается (`skipped`).
 - **Сценарий 2 (`run_2_seasonal_drift`, высокий сезон Sep-Dec):** `max_psi = 1.7142 > 0.20` (`SpecialDay`: `1.7142`, `ProductRelated`: `0.1323` при росте среднего на `+66.5%`, `ProductRelated_Duration`: `0.1182` при росте `+67.1%`, `PageValues`: `+49.7%`), KS-тест фиксирует статистически значимый сдвиг по 9 из 10 признаков (`p < 0.02`, на ключевых фичах `p < 1e-14`). DAG запускает ветку `train_automl_pycaret -> register_model_staging -> notify_router_reload`.
 
+![Airflow TaskFlow DAG: Grid и Graph для обоих сценариев](docs/images/airflow_dag.png)
+
 ![Сравнение PSI по признакам: стабильный батч vs сезонный дрифт](docs/images/drift_psi_comparison.png)
 
 ### 2. AutoML с PyCaret, OOF-подбор порога и трекинг в MLflow
@@ -203,7 +206,7 @@ DAG `ecommerce_drift_retrain_ab` ([dags/drift_retrain_ab_dag.py](dags/drift_retr
 
 ### 4. FastAPI A/B-роутер и динамический сплит трафика
 Сервис [app/main.py](app/main.py) загружает `Production` (вариант **A**) и `Staging` (вариант **B**) вместе с их тегами `decision_threshold` напрямую из MLflow Registry по HTTP (`--serve-artifacts`) и применяет ту же функцию `prepare_model_frame` из `src/features.py`:
-- `POST /predict` - синхронное предсказание с детерминированным (`md5(user_id) % 100`) или случайным распределением и асинхронным логированием в SQLite + `logs/ab_predictions.csv`.
+- `POST /predict` - синхронное предсказание с детерминированным (`md5(user_id) % 100`) или случайным распределением и асинхронным логированием в PostgreSQL 16 + `logs/ab_predictions.csv`.
 - `GET/POST /traffic` - динамическое изменение пропорций трафика без перезапуска сервиса.
 - `POST /webhook/reload` - горячая перезагрузка моделей и порогов по webhook от Airflow.
 - `POST /feedback`, `POST /feedback/batch` - приём фактических исходов покупок и расчёт инкрементальной прибыли по каждой сессии.
