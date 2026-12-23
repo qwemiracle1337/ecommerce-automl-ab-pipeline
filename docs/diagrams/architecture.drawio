@@ -10,7 +10,7 @@
         </mxCell>
 
         <!-- Container 1: Airflow -->
-        <mxCell id="grp_airflow" value="&lt;b&gt;Apache Airflow (:8080)&lt;/b&gt; - Оркестрация и переобучение" style="swimlane;whiteSpace=wrap;html=1;rounded=1;fillColor=#eff6ff;strokeColor=#2563eb;fontColor=#1e3a8a;startSize=28;strokeWidth=2;" vertex="1" parent="1">
+        <mxCell id="grp_airflow" value="&lt;b&gt;Apache Airflow (:8080)&lt;/b&gt; - LocalExecutor + PostgreSQL 16" style="swimlane;whiteSpace=wrap;html=1;rounded=1;fillColor=#eff6ff;strokeColor=#2563eb;fontColor=#1e3a8a;startSize=28;strokeWidth=2;" vertex="1" parent="1">
           <mxGeometry x="30" y="60" width="560" height="275" as="geometry" />
         </mxCell>
 

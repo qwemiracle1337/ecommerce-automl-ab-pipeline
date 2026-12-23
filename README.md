@@ -70,7 +70,7 @@
 
 ## Архитектура системы
 
-Стек поднимается одной командой через `docker compose up -d --build` из 3 изолированных контейнеров на Python 3.11 (исходник схемы: [architecture.drawio](docs/diagrams/architecture.drawio)):
+Стек поднимается одной командой через `docker compose up -d --build` из 4 изолированных контейнеров (PostgreSQL 16, MLflow, FastAPI A/B Router, Airflow `LocalExecutor` на Python 3.11; исходник схемы: [architecture.drawio](docs/diagrams/architecture.drawio)):
 
 ![Архитектура MLOps-пайплайна](docs/images/architecture.png)
 
@@ -253,7 +253,7 @@ git clone https://github.com/qwemiracle1337/ecommerce-automl-ab-pipeline.git
 cd ecommerce-automl-ab-pipeline
 cp .env.example .env
 
-# 1. Поднять стек MLflow (:5000) + FastAPI A/B Router (:8000) + Airflow (:8080)
+# 1. Поднять стек PostgreSQL + MLflow (:5000) + FastAPI A/B Router (:8000) + Airflow (:8080)
 docker compose up -d --build
 ```
 
